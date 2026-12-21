@@ -1,18 +1,59 @@
 # HiLo Helper
 
-Windows app that reads the Higher or Lower mode of MADFUT 27 from your mirrored phone and shows whether the next
-card is likely **higher**, **lower** or worth a **skip**. It only looks at the screen: it never taps the game.
-In English, Portuguese and Spanish.
+**Higher or Lower in MADFUT 27, answered at a glance.** HiLo Helper reads the round from your mirrored phone, checks the
+three clues against more than 21,000 cards and shows a color: green for higher, blue for lower, yellow for skip.
 
-**[Download and instructions](https://nuccig.github.io/hilo-helper/)** ·
-[Send your bug](https://github.com/nuccig/hilo-helper/issues/new/choose)
+[![HiLo Helper showing Higher, 97%, beside a phone with a made-up round](site/previa.png)](https://nuccig.github.io/hilo-helper/)
 
-Unofficial project, not affiliated with or endorsed by MADFUT, EA or any club or league. Outside help may go against
-the game's rules; using it is your decision.
+### [Download for Windows](https://github.com/nuccig/hilo-helper/releases/latest/download/HiLo-Helper-Setup.exe)
+
+Free, no ads, no account. Windows 10 or 11, 64-bit, about 90 MB.
+[Illustrated instructions](https://nuccig.github.io/hilo-helper/) in English, Português and Español.
+
+## What it does
+
+- Shows the answer in under a second, with the percentage when it isn't certain.
+- Tells you when a round is too close to call and a skip is worth it.
+- Works in English, Portuguese and Spanish.
+- Downloads new cards by itself and updates in one click.
+- Only looks at the picture of your phone on the PC. You make every tap: it doesn't touch the game or your phone.
+
+## Install
+
+1. [Download the installer](https://github.com/nuccig/hilo-helper/releases/latest/download/HiLo-Helper-Setup.exe) and open it.
+2. Windows will probably show a blue warning, because the app isn't signed with a paid certificate. Click **More info**,
+   then **Run anyway**. Only do this if you downloaded it from this page or from the site.
+3. Follow the short guide that opens. There's also a demo with made-up rounds, so you can try it without a phone.
+
+No "Run anyway" button? Your PC has Smart App Control turned on, which blocks every unsigned app. We don't recommend
+turning it off just for HiLo Helper.
+
+## Connect your phone
+
+| | How |
+|---|---|
+| **iPhone** | Open [AirMirror Pro](https://apps.microsoft.com/detail/9PNB5DCZS125) on the PC. On the iPhone, on the same Wi-Fi, open Control Center, tap Screen Mirroring and choose the PC. |
+| **Android** (experimental) | Turn on USB debugging, connect the cable and open [scrcpy](https://github.com/Genymobile/scrcpy/blob/master/doc/windows.md). Not tested with the game yet. |
+
+Keep the phone window open. Other windows can cover it, but don't minimize it.
+
+## Good to know
+
+- **Unofficial.** Not affiliated with or endorsed by MADFUT, EA or any club or league.
+- **Your call.** Outside help may go against the game's rules, so the decision to use it is yours.
+- **Private.** The reading happens on your PC and no picture of your phone is saved. The app only goes online to look for
+  new cards and new versions on GitHub.
+- **Not magic.** It gives you the odds. A 90% answer still misses one time in ten.
+
+## Help and support
+
+- Something went wrong? [Send your bug](https://github.com/nuccig/hilo-helper/issues/new/choose), or use Menu → Send your
+  bug in the app, which fills in your version and system.
+- Did it help you? [Buy me a coffee](https://buymeacoffee.com/CHANGE_ME). It pays for the time spent keeping the cards up to date.
 
 ## How it decides
 
-- Rules used: the next card never ties, is never a goalkeeper and is never from a women's league.
+- The next card never ties, is never a goalkeeper and is never from a women's league.
 - Among the cards that match the three clues, it adds up how many are above and below the current stat. Cards the game
   draws more often weigh more (`pesos` in `config.json`).
 - With few matching cards the percentage is pulled toward the overall rate, and it never goes above 99%, because a new
@@ -48,7 +89,8 @@ To preview the site: `copy projeto.json site\` and `python -m http.server -d sit
 
 ### Links (`projeto.json`)
 
-- `BMC_URL`: your Buy Me a Coffee page. Releases and the site refuse to publish while it says `CHANGE_ME`.
+- `BMC_URL`: the Buy Me a Coffee page, also linked above in this README. Releases and the site refuse to publish while it
+  says `CHANGE_ME`.
 - `BUG_FORM_URL`: optional anonymous form. `{version}`, `{os}` and `{language}` are replaced in the link, so a Google
   Forms prefilled link works. While it is empty, the button is hidden.
 

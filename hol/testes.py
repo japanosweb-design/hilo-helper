@@ -20,7 +20,7 @@ import numpy as np
 
 from . import rede, textos
 from .app import Ajudante, carregar_config
-from .pastas import DADOS, RECURSOS
+from .pastas import DADOS, PROJETO, RECURSOS
 from .visao import LADO_MINI, Dica, Leitura
 
 
@@ -50,6 +50,7 @@ def testar_site():
         assert tabela.keys() == tabelas["en"].keys(), (idioma, tabela.keys() ^ tabelas["en"].keys())
     citadas = set(re.findall(r'data-t="([\w.]+)"', (pasta / "index.html").read_text(encoding="utf-8")))
     assert citadas <= tabelas["en"].keys(), citadas - tabelas["en"].keys()
+    assert f'({PROJETO["BMC_URL"]})' in (RECURSOS / "README.md").read_text(encoding="utf-8"), "README com outro link de café"
 
 
 def testar_rede():
