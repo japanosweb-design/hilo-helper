@@ -1,4 +1,11 @@
 .venv/
 __pycache__/
 dados/
-debug/
+dados.novo/
+dados.velho/
+registros/
+preferencias.json
+cartas/
+build/
+dist/
+_site/

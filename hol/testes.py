@@ -1,17 +1,96 @@
-"""Autoteste rápido, sem celular nem janela:  python -m hol.testes"""
+"""Autoteste, sem celular nem janela:  python -m hol.testes
+
+Sem a base de cartas (dados/), só roda a parte que não depende dela; --completo exige a base.
+"""
 from __future__ import annotations
 
+import hashlib
+import io
+import json
+import re
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 
+import cv2
 import numpy as np
 
-from .app import RAIZ, Ajudante, carregar_config
+from . import rede, textos
+from .app import Ajudante, carregar_config
+from .pastas import DADOS, RECURSOS
 from .visao import LADO_MINI, Dica, Leitura
 
 
-def main() -> int:
-    aj = Ajudante(carregar_config(RAIZ / "config.json"))
+def testar_textos():
+    en = textos._TODOS["en"]
+    campos = lambda s: set(re.findall(r"\{(\w+)\}", s))
+    for idioma, tabela in textos._TODOS.items():
+        assert tabela.keys() == en.keys(), (idioma, tabela.keys() ^ en.keys())
+        for chave, texto in tabela.items():
+            assert campos(texto) == campos(en[chave]), (idioma, chave)
+    # todo código de estado que o app emite tem título e ajuda; toda chave citada existe
+    fonte = "\n".join((Path(__file__).parent / f"{m}.py").read_text(encoding="utf-8")
+                      for m in ("app", "captura", "visao", "painel", "tutorial", "demo", "rede"))
+    codigos = set(re.findall(r'(?:status=|\.motivo = |(?<!metodo, self)\.erro(?:, self\.detalhe)? = |cap\.detalhe = None, )"(\w+)"', fonte))
+    assert len(codigos) >= 12, codigos
+    for c in codigos - {"sem_dicas"}:                    # sem_dicas não vira tela: é o aviso.sem_dicas
+        assert f"estado.{c}.titulo" in en and f"estado.{c}.ajuda" in en, c
+    prefixos = {k.rsplit(".", 1)[0] for k in en}
+    for chave in re.findall(r'"((?:aviso|recado|menu|tutorial|demo|dica|frase|bug)\.[\w.]+)"', fonte):
+        assert chave in en or chave in prefixos, chave
+
+
+def testar_rede():
+    assert rede.numeros("v1.10.0") > rede.numeros("1.9.3")
+    antes = textos.idioma
+    for idioma in textos.IDIOMAS:                        # os ids do link têm que existir no modelo da issue
+        textos.usar(idioma)
+        q = parse_qs(urlsplit(rede.url_issue()).query)
+        modelo = (RECURSOS / ".github" / "ISSUE_TEMPLATE" / q["template"][0]).read_text(encoding="utf-8")
+        for campo in q.keys() - {"template", "title"}:
+            assert f"id: {campo}\n" in modelo, (idioma, campo)
+    textos.usar(antes)
+
+    def pacote(versao, cartas="[[1]]"):
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            z.writestr("cartas.json", '{"cartas": %s}' % cartas)
+        return b.getvalue(), {"versao": versao, "sha256": hashlib.sha256(b.getvalue()).hexdigest()}
+
+    guardada = rede.DADOS
+    with tempfile.TemporaryDirectory() as tmp:
+        rede.DADOS = Path(tmp) / "dados"
+        try:
+            rede.instalar_cartas(*pacote("1"))
+            rede.instalar_cartas(*pacote("2"))
+            assert rede._ler_info(rede.DADOS)["versao"] == "2" and not rede.cartas_locais()
+            corrompido, vazio = (pacote("3")[0] + b"x", pacote("3")[1]), pacote("3", "[]")
+            for ruim in (corrompido, vazio):             # download ruim nunca toma o lugar da base boa
+                try:
+                    rede.instalar_cartas(*ruim)
+                except (ValueError, IndexError):
+                    pass
+                else:
+                    raise AssertionError("aceitou um pacote ruim")
+                assert rede._ler_info(rede.DADOS)["versao"] == "2"
+        finally:
+            rede.DADOS = guardada
+
+
+def testar_leitura():
+    aj = Ajudante(carregar_config(RECURSOS / "config.json"))
     banco, M = aj.leitor.banco, aj.motor
+
+    # As rodadas da demo, lidas pelo leitor de verdade.
+    from .demo import desenhar, rodadas
+    for r in rodadas(M):
+        c = aj.analisar(cv2.cvtColor(np.asarray(desenhar(r, DADOS / "assets")), cv2.COLOR_RGB2BGR))
+        lidas = {d.campo: d.valor for d in c.leitura.dicas}
+        assert (c.veredito, c.leitura.stat, c.leitura.atual) == (r["veredito"], r["stat"], r["stats"][r["stat"]]), (r, c)
+        assert lidas == r["dicas"] and not c.avisos, (r, lidas, c.avisos)
 
     # A triagem em bloco tem que dar a mesma nota que a conta original, modelo a modelo.
     rng = np.random.default_rng(0)
@@ -34,16 +113,33 @@ def main() -> int:
         aj.leitor = SimpleNamespace(ler=lambda _: L)
         return aj.analisar(None)
 
+    from .painel import explicar, frase_avisos
     olise = [("tipo", "bundesliga_potm"), ("clube", 21), ("posicao", "RW")]
     c = aconselhar("phy", 78, olise)
     assert (c.veredito, c.certeza) == ("ABAIXO", True)
     assert not aconselhar("phy", 73, olise).certeza, "número da tela diferente da base não pode virar certeza"
-    assert not aconselhar("phy", 78, []).certeza, "sem dicas não pode virar certeza"
+    sem = aconselhar("phy", 78, [])
+    assert not sem.certeza, "sem dicas não pode virar certeza"
     vazia = aconselhar("phy", 78, [("tipo", "bundesliga_potm"), ("clube", 1), ("posicao", "RW")])
     assert vazia.previsao.ignoradas and not vazia.certeza, "dica descartada não pode virar certeza"
     parelho = min((aconselhar("phy", v, [("posicao", "CM")]) for v in range(50, 95)), key=lambda c: c.confianca)
     assert parelho.confianca < 0.60 and parelho.veredito == "PULAR"
-    print("tudo certo")
+    antes = textos.idioma
+    for idioma in textos.IDIOMAS:
+        textos.usar(idioma)
+        for x in (c, sem, vazia, parelho):
+            assert "{" not in explicar(x) + frase_avisos(x.avisos)
+    textos.usar(antes)
+
+
+def main() -> int:
+    testar_textos()
+    testar_rede()
+    if (DADOS / "cartas.json").exists() or "--completo" in sys.argv:
+        testar_leitura()
+        print("tudo certo")
+    else:
+        print("certo, mas SEM os testes de leitura: falta a base de cartas em", DADOS)
     return 0
 
 

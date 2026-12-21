@@ -65,7 +65,7 @@ class Dica:
 @dataclass
 class Leitura:
     ok: bool = False                       # True quando dá para aconselhar
-    motivo: str = ""                       # por que não deu (para a linha de status)
+    motivo: str = ""                       # por que não deu: código de "estado.<motivo>" nos textos
     stat: str | None = None                # ovr, pac, ...
     atual: int | None = None               # valor do status na carta atual
     nome: str | None = None
@@ -552,13 +552,13 @@ class Leitor:
         img = frame[y0:y1, x0:x1]
         L.largura = int(img.shape[1])
         if img.shape[0] < 200 or img.shape[1] < 150:
-            L.motivo = "imagem pequena demais"
+            L.motivo = "janela_pequena"
             return L
         adiantado = self._fundo.submit(self._adiantar, img)
         caixas = self._texto(img)
         L.caixas = caixas
         if not caixas:
-            L.motivo = "nenhum texto na tela"
+            L.motivo = "procurando"
             return L
 
         for c in caixas:                      # sequência (opcional)
@@ -571,21 +571,21 @@ class Leitor:
         rot = self._linha_rotulos(caixas)
         L.stat = self._pergunta(caixas, rot)
         if rot is None:
-            L.motivo = "não achei a carta atual"
+            L.motivo = "procurando"
             return L
         if rot["n"] > 6:
-            L.motivo = "revelando a próxima carta"
+            L.motivo = "revelando"
             return L
         L.stats = self._valores(caixas, rot)
         L.ovr, L.pos, L.nome = self._cabecalho(caixas, rot)
         if L.stat is None:
-            L.motivo = "aguardando a pergunta"
+            L.motivo = "sem_pergunta"
             return L
 
         for circ in adiantado.result():
             L.dicas.append(self._ler_dica(img, circ, caixas))
         if not L.dicas:
-            L.motivo = "não achei as dicas (aba NEXT CARD)"   # o app ainda dá a taxa geral, com aviso
+            L.motivo = "sem_dicas"             # o app ainda dá a taxa geral, com aviso
 
         L.atual = L.ovr if L.stat == "ovr" else L.stats.get(L.stat)
         L.ok = True                            # o app ainda pode completar 'atual' pela base
