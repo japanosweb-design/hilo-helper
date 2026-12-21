@@ -51,7 +51,7 @@
   "android.1": "Download and extract this free program:",
   "android.2": "On the phone, open Settings, About phone, and tap Build number 7 times. In Developer options, turn on USB debugging.",
   "android.3": "Connect the USB cable and accept the prompt on the phone.",
-  "android.4": "Open scrcpy.exe. When you're done playing, turn USB debugging off.",
+  "android.4": "Open scrcpy.exe and choose its window in the app's guide. When you're done playing, turn USB debugging off.",
   "jogar.titulo": "Then play",
   "jogar.texto": "Open Higher or Lower on your phone and keep the HiLo Helper window beside it. You make every tap: the app only reads the screen.",
   "cor.ACIMA": "Choose Higher.",

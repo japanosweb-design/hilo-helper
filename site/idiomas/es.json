@@ -51,7 +51,7 @@
   "android.1": "Descarga y extrae este programa gratis:",
   "android.2": "En el móvil, abre Ajustes, Acerca del teléfono, y toca 7 veces Número de compilación. En Opciones de desarrollador, activa la Depuración USB.",
   "android.3": "Conecta el cable USB y acepta el aviso en el móvil.",
-  "android.4": "Abre scrcpy.exe. Cuando termines de jugar, desactiva la Depuración USB.",
+  "android.4": "Abre scrcpy.exe y elige su ventana en la guía de la app. Cuando termines de jugar, desactiva la Depuración USB.",
   "jogar.titulo": "Después, juega",
   "jogar.texto": "Abre Higher or Lower en el móvil y deja la ventana de HiLo Helper al lado. Cada toque es tuyo: la app solo lee la pantalla.",
   "cor.ACIMA": "Elige Higher.",
