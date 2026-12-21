@@ -16,6 +16,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -97,6 +98,17 @@ def cartas_locais() -> bool:
     return (DADOS / "cartas.json").exists() and not (DADOS / "cards.json").exists()
 
 
+def _renomear(de: Path, para: Path):
+    """O antivírus segura por instantes os arquivos recém-gravados e o Windows nega a troca: insiste por uns 5 s."""
+    for resta in range(25, -1, -1):
+        try:
+            return de.rename(para)
+        except PermissionError:
+            if not resta:
+                raise
+            time.sleep(0.2)
+
+
 def instalar_cartas(pacote: bytes, info: dict):
     """Confere e troca a pasta inteira de uma vez; se algo falhar, a base antiga continua no lugar."""
     _conferir(pacote, info["sha256"])
@@ -108,12 +120,12 @@ def instalar_cartas(pacote: bytes, info: dict):
     json.loads((novo / "cartas.json").read_text(encoding="utf-8"))["cartas"][0]
     (novo / "cards.json").write_text(json.dumps(info), encoding="utf-8")
     if DADOS.exists():
-        DADOS.rename(velho)
+        _renomear(DADOS, velho)
     try:
-        novo.rename(DADOS)
+        _renomear(novo, DADOS)
     except OSError:
         if velho.exists():
-            velho.rename(DADOS)
+            _renomear(velho, DADOS)
         raise
     shutil.rmtree(velho, ignore_errors=True)
 

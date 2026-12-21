@@ -36,7 +36,6 @@ CONFIG_PADRAO = {
                 "regiao": [0, 0, 450, 950], "intervalo_ms": 80},
     "leitura": {"largura_ocr": 640, "nota_minima": 0.50, "threads_ocr": 6},
     "pesos": dict(PESOS_PADRAO),
-    "limiar_pular": 0.60,
 }
 
 
@@ -61,7 +60,7 @@ class Conselho:
     pronto: bool = False
     lado: str = ""                     # ACIMA | ABAIXO: para onde a conta pende, mesmo quando o melhor é pular
     veredito: str = ""                 # ACIMA | ABAIXO | PULAR: o que fazer
-    certeza: bool = False              # não sobrou carta possível do outro lado
+    certeza: bool = False              # indica um lado e a carta da tela confere com a base
     confianca: float = 0.0
     detalhe: str = ""                  # para o registro
     avisos: list = field(default_factory=list)     # [(chave, {valores})]
@@ -136,8 +135,8 @@ class Ajudante:
             avisos.append(("aviso.janela_pequena", {}))
         # Certeza exige também que o número na tela seja o da carta na base (protege contra dígito mal lido).
         certeza = prev.unanime and carta is not None and carta[L.stat] == int(atual)
-        pular = not certeza and prev.confianca < float(self.cfg.get("limiar_pular", 0.60))
-        return Conselho(pronto=True, lado=prev.lado, veredito="PULAR" if pular else prev.lado, certeza=certeza,
+        # Só indica um lado quando todas as cartas possíveis estão nele; dividiu, o melhor é pular.
+        return Conselho(pronto=True, lado=prev.lado, veredito=prev.lado if prev.unanime else "PULAR", certeza=certeza,
                         confianca=min(prev.confianca, 0.99), detalhe=" · ".join(partes), avisos=avisos,
                         assinatura=L.assinatura(), leitura=L, previsao=prev)
 
@@ -146,6 +145,60 @@ def resumo(c: Conselho) -> str:
     if c.veredito == "PULAR":
         return f"PULAR (pende para {c.lado}, {c.confianca * 100:.0f}%)"
     return f"{c.lado}  {'certeza' if c.certeza else f'{c.confianca * 100:.0f}%'}"
+
+
+class Firme:
+    """Segura a resposta até a leitura assentar e não a troca por uma pior.
+
+    As dicas entram e saem da tela com animação: uma leitura no meio disso vem com dica a menos e daria outra resposta.
+    Vale a leitura com as três dicas paradas na tela ou que se repetir; faltando alguma, só depois de insistir um pouco.
+    Depois disso, só dica diferente (carta nova na mesma pergunta, como após um pulo) reabre a leitura."""
+    DICAS, INSISTIR = 3, 1.2
+
+    def __init__(self):
+        self.pergunta = None
+        self.recomecar(0.0)
+
+    def recomecar(self, agora: float):
+        self.resposta, self.lida, self.desde = None, None, agora
+
+    @staticmethod
+    def dicas(c: Conselho) -> frozenset:
+        """Sem ordem e sem as não reconhecidas: França/Nova Caledônia em dúvida é igual a Nova Caledônia/França."""
+        return frozenset((d.campo, frozenset([d.valor, *d.alternativas])) for d in c.leitura.dicas if d.campo != "desconhecida")
+
+    @staticmethod
+    def paradas(L: Leitura, antes: np.ndarray, depois: np.ndarray | None) -> bool:
+        """Os círculos das dicas não mudaram do quadro lido para o de agora: ler de novo daria o mesmo."""
+        if depois is None or depois.shape != antes.shape:
+            return False
+        for d in L.dicas:
+            x, y, r = (int(v) for v in d.circulo)
+            corte = np.s_[max(0, L.recorte[1] + y - r):L.recorte[1] + y + r, max(0, L.recorte[0] + x - r):L.recorte[0] + x + r]
+            if cv2.absdiff(antes[corte], depois[corte]).mean() > 8:      # o ruído do vídeo espelhado fica bem abaixo disso
+                return False
+        return True
+
+    def ler(self, c: Conselho, agora: float, parada: bool = False) -> Conselho | None:
+        """Recebe cada leitura, com a hora do quadro lido, e devolve a resposta que vale para a tela (None: ainda lendo)."""
+        pergunta, dicas = (c.previsao.stat, c.previsao.atual), self.dicas(c)
+        nova = self.resposta is not None and not all(
+            any(campo == outro and valores & antes for outro, antes in self.dicas(self.resposta)) for campo, valores in dicas)
+        if pergunta != self.pergunta or nova:
+            self.pergunta = pergunta
+            self.recomecar(agora)
+        if self.resposta is None and (
+                len(dicas) >= self.DICAS and (parada or dicas == self.lida)
+                or dicas == self.lida and agora - self.desde >= self.INSISTIR):
+            self.resposta = c
+        self.lida = dicas
+        return self.resposta
+
+    def reler(self, agora: float) -> float:
+        """Quando ler de novo com a tela parada: já, enquanto não há resposta; de vez em quando, se falta dica."""
+        if self.resposta is None:
+            return 0.0
+        return float("inf") if len(self.lida) >= self.DICAS else agora + 1.0
 
 
 def ligar_log(pasta: Path):
@@ -283,8 +336,7 @@ class Laco(threading.Thread):
             if fonte is not cap:           # começou, trocou de janela ou abriu/fechou a demo: do zero
                 cap = fonte
                 ref = None                 # miniatura do último frame analisado
-                ultima_ass = None
-                sem_dicas = (None, 0.0)    # (rodada, até quando insistir): as dicas entram deslizando, relê antes de chutar
+                firme, mostrada = Firme(), None
                 ultimo_status = None
                 reler_em = 0.0
             try:
@@ -292,6 +344,7 @@ class Laco(threading.Thread):
             except Exception as e:
                 frame, cap.erro, cap.detalhe = None, "erro_captura", str(e)
             if frame is None:
+                ref, firme, mostrada = None, Firme(), None     # quando a imagem voltar, lê de novo mesmo que seja igual
                 if cap.erro != ultimo_status:
                     ultimo_status = cap.erro
                     if cap.detalhe:
@@ -310,38 +363,34 @@ class Laco(threading.Thread):
                 continue
             ref = mini
             t0 = time.time()
+            parada = False
             try:
                 c = self.aj.analisar(frame)
+                parada = c.pronto and Firme.paradas(c.leitura, frame, cap.capturar())
             except Exception:
                 if ultimo_status != "erro_leitura":
                     log.exception("erro na leitura")
                 c = Conselho(status="erro_leitura")
             self.tempo_leitura = time.time() - t0
-            if not c.pronto or c.leitura.dicas:
-                sem_dicas = (None, 0.0)
-            elif c.assinatura not in (ultima_ass, sem_dicas[0]):
-                sem_dicas = (c.assinatura, time.time() + 1.2)
-            if c.pronto and c.assinatura == sem_dicas[0] and time.time() < sem_dicas[1]:
-                reler_em = time.time() + 0.15
-                if ultimo_status != "lendo_dicas":
-                    ultimo_status = "lendo_dicas"
-                    self._dizer(Conselho(status=ultimo_status))
-                continue
             if c.pronto:
-                ultimo_status = None
-                self.fila.put(c)
-                if c.assinatura != ultima_ass:
-                    ultima_ass = c.assinatura
+                c = firme.ler(c, t0, parada)
+                reler_em = firme.reler(time.time())
+                if c is None:
+                    mostrada = None
+                    if ultimo_status != "lendo_dicas":
+                        ultimo_status = "lendo_dicas"
+                        self._dizer(Conselho(status=ultimo_status))
+                elif c is not mostrada:
+                    mostrada, ultimo_status = c, None
+                    self.fila.put(c)
                     log.info("rodada: %s | %s | carta %s %s | dicas %s | %.2f s%s", resumo(c), c.detalhe,
                              c.leitura.nome, c.leitura.ovr,
                              [(d.campo, d.valor, round(float(d.conf), 2), d.segundo) for d in c.leitura.dicas],
                              self.tempo_leitura, f" | avisos: {c.avisos}" if c.avisos else "")
                     if not demo:                      # a demo não entra no histórico do usuário
                         self._registrar(REGISTROS / "rodadas.csv", c, self.tempo_leitura, self.metodo)
-                    reler_em = time.time() + 0.4      # confere uma vez depois que a animação assenta
-                else:
-                    reler_em = float("inf")           # leitura confirmada: só relê se a tela mudar
             else:
+                firme, mostrada = Firme(), None
                 reler_em = time.time() + 0.5          # ainda sem rodada legível: tenta de novo logo
                 if c.status != ultimo_status:
                     ultimo_status = c.status

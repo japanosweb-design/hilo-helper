@@ -18,14 +18,22 @@ PEDIDOS = (                                   # (veredito esperado, status, dica
     ("ABAIXO", "pac", {"liga": 53, "nacao": 45, "posicao": "CM"}, "Rocco", 88, "RW"),
     ("PULAR", "pas", {"liga": 31, "nacao": 27, "posicao": "CM"}, "Nilo", 82, "CM"),
 )
-VALORES = {"ACIMA": 41, "ABAIXO": 96}
 
 
 def rodadas(motor) -> list:
-    """Completa os pedidos com a base atual: no "PULAR", procura o valor em que as cartas mais se dividem."""
+    """Completa os pedidos com a base atual: um valor abaixo de todas as cartas, um acima de todas
+    e um em que elas mais se dividem."""
     saida = []
     for veredito, stat, dicas, nome, ovr, pos in PEDIDOS:
-        valor = VALORES.get(veredito) or min(range(45, 95), key=lambda v: motor.prever(stat, v, dicas).confianca)
+        possiveis = motor.val[stat][motor._mascara(dicas)]
+        if veredito == "ACIMA":
+            valor = max(10, int(possiveis.min()) - 20)
+        elif veredito == "ABAIXO":
+            valor = min(99, int(possiveis.max()) + 9)
+        else:
+            contas = [motor.prever(stat, v, dicas) for v in range(45, 95)]
+            contas = [p for p in contas if (p.n_acima > p.n_abaixo) == (p.lado == "ACIMA")] or contas
+            valor = min(contas, key=lambda p: p.confianca).atual
         stats = {"pac": 71, "sho": 63, "pas": 68, "dri": 72, "def": 58, "phy": 66, stat: valor}
         saida.append({"veredito": veredito, "stat": stat, "dicas": dicas, "nome": nome, "ovr": ovr, "pos": pos, "stats": stats})
     return saida

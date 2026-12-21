@@ -19,7 +19,7 @@ import cv2
 import numpy as np
 
 from . import rede, textos
-from .app import Ajudante, carregar_config
+from .app import Ajudante, Conselho, Firme, carregar_config
 from .pastas import DADOS, PROJETO, RECURSOS
 from .visao import LADO_MINI, Dica, Leitura
 
@@ -92,6 +92,50 @@ def testar_rede():
             rede.DADOS = guardada
 
 
+def testar_firme():
+    """Sequências reais de leitura em que a resposta mudava no meio da rodada."""
+    def ler(firme, agora, *dicas, stat="def", atual=45):
+        c = Conselho(pronto=True, previsao=SimpleNamespace(stat=stat, atual=atual), leitura=Leitura(dicas=[
+            Dica(campo, valores[0] if valores else None, 0.9, (0, 0, 1), None, list(valores[1:])) for campo, *valores in dicas]))
+        return c, firme.ler(c, agora)
+
+    ouro, psg, cb, nada = ("tipo", "rare_gold", "rare_bronze"), ("clube", 73), ("posicao", "CB"), ("desconhecida",)
+    f = Firme()                                              # três dicas: vale na segunda leitura igual e não piora depois
+    assert ler(f, 0.0, ouro, nada, cb)[1] is None
+    assert ler(f, 0.5, ouro, psg, cb)[1] is None and f.reler(0.5) == 0.0
+    c, r = ler(f, 1.0, cb, psg, ouro)
+    assert r is c and f.reler(1.0) == float("inf")
+    assert ler(f, 3.0, ouro, nada, cb)[1] is c and f.reler(3.0) < 5, "dica saindo da tela não troca a resposta"
+    assert ler(f, 3.5, nada, nada, nada)[1] is c and ler(f, 4.0)[1] is c
+    assert ler(f, 4.5, ("tipo", "rare_gold"), psg, cb)[1] is c, "dúvida que se resolve não reabre a leitura"
+    assert ler(f, 5.0, ouro, ("clube", 21), cb)[1] is None, "dicas novas na mesma pergunta: a resposta antiga some"
+    assert ler(f, 5.5, ouro, nada, cb)[1] is None and ler(f, 6.0, ouro, nada, cb)[1] is None, "e o prazo recomeça"
+    ler(f, 6.1, ouro, ("clube", 21), cb)
+    c, r = ler(f, 6.2, ouro, ("clube", 21), cb)
+    assert r is c
+    assert ler(f, 7.0, ouro, ("clube", 21), cb, atual=84)[1] is None, "pergunta nova"
+
+    f = Firme()                                              # três dicas paradas na tela: não precisa ler de novo
+    ler(f, 0.0)
+    c = ler(Firme(), 0.0, ouro, nada, cb)[0]
+    assert f.ler(c, 2.0, parada=True) is None, "faltando dica, parada não basta: a que falta pode estar chegando"
+    c = ler(Firme(), 0.0, ouro, psg, cb)[0]
+    assert f.ler(c, 2.5, parada=True) is c
+    quadro = np.zeros((300, 300, 3), np.uint8)
+    L = Leitura(dicas=[Dica("clube", 73, 0.9, (100, 150, 30))], recorte=(20, 10, 300, 300))
+    mexeu = quadro.copy()
+    mexeu[130:190, 90:130] = 200
+    assert Firme.paradas(L, quadro, quadro + 4) and not Firme.paradas(L, quadro, mexeu) and not Firme.paradas(L, quadro, None)
+    f = Firme()                                              # dica que nunca aparece: responde assim mesmo, depois de insistir
+    assert ler(f, 0.0, ouro, cb)[1] is None and ler(f, 0.5, ouro, cb)[1] is None
+    c, r = ler(f, 1.3, ouro, cb)
+    assert r is c and f.reler(1.3) < 5
+    f = Firme()                                              # França/Nova Caledônia trocando de lugar é a mesma leitura
+    ler(f, 0.0, ouro, ("nacao", 18, 215), cb)
+    c, r = ler(f, 0.5, ouro, ("nacao", 215, 18), cb)
+    assert r is c
+
+
 def testar_leitura():
     aj = Ajudante(carregar_config(RECURSOS / "config.json"))
     banco, M = aj.leitor.banco, aj.motor
@@ -135,11 +179,21 @@ def testar_leitura():
     vazia = aconselhar("phy", 78, [("tipo", "bundesliga_potm"), ("clube", 1), ("posicao", "RW")])
     assert vazia.previsao.ignoradas and not vazia.certeza, "dica descartada não pode virar certeza"
     parelho = min((aconselhar("phy", v, [("posicao", "CM")]) for v in range(50, 95)), key=lambda c: c.confianca)
-    assert parelho.confianca < 0.60 and parelho.veredito == "PULAR"
+    assert parelho.confianca < 0.60
+    favorito = max((aconselhar("phy", v, [("posicao", "CM")]) for v in range(30, 99)),
+                   key=lambda c: c.confianca if c.previsao.n_acima and c.previsao.n_abaixo else 0)
+    assert favorito.confianca > 0.95
+    for x in (sem, vazia, parelho, favorito):                 # por mais provável que seja, dividiu é pular
+        assert x.veredito == "PULAR" and x.lado in ("ACIMA", "ABAIXO"), x
+    sem_base = aconselhar("phy", 73, olise)                   # todas de um lado, mas a carta da tela não confere com a base
+    assert (sem_base.veredito, sem_base.previsao.n_acima * sem_base.previsao.n_abaixo) == (sem_base.lado, 0)
+    # maioria de um lado e peso do outro: a frase não pode dizer uma coisa e o palpite outra
+    contra = next(x for v in range(50, 95) if (x := aconselhar("phy", v, [("posicao", "CM")]))
+                  and (x.previsao.n_acima > x.previsao.n_abaixo) != (x.lado == "ACIMA"))
     antes = textos.idioma
     for idioma in textos.IDIOMAS:
         textos.usar(idioma)
-        for x in (c, sem, vazia, parelho):
+        for x in (c, sem, vazia, parelho, favorito, sem_base, contra):
             assert "{" not in explicar(x) + frase_avisos(x.avisos)
     textos.usar(antes)
 
@@ -148,6 +202,7 @@ def main() -> int:
     testar_textos()
     testar_site()
     testar_rede()
+    testar_firme()
     if (DADOS / "cartas.json").exists() or "--completo" in sys.argv:
         testar_leitura()
         print("tudo certo")

@@ -35,24 +35,27 @@ CAFE, CAFE_TINTA = "#ffdd00", "#0d0c22"              # cores do Buy Me a Coffee
 NEUTRO = ("#e7e2f5", TINTA)
 CORES = {"ACIMA": ("#0b8a4b", "#ffffff"), "ABAIXO": ("#2459d6", "#ffffff"), "PULAR": ("#ffc23c", "#3a2600")}
 STATS = {"ovr": "Rating", "pac": "PAC", "sho": "SHO", "pas": "PAS", "dri": "DRI", "def": "DEF", "phy": "PHY"}   # como o jogo escreve
+SETA = {"ACIMA": "\u2191", "ABAIXO": "\u2193"}
 PASTA_CAMPO = {"tipo": "tipos", "clube": "clubes", "liga": "ligas", "nacao": "nacoes"}
 
 
 def explicar(c) -> str:
     """A frase que sustenta o veredito."""
     p = c.previsao
-    if c.veredito == "PULAR":
-        return txt("frase.pular", lado=txt(f"palavra.{c.lado}"))
-    if p.unica:
-        return txt("frase.unica", nome=p.unica[0], valor=p.unica[1], stat=STATS[p.stat])
-    if c.certeza:
-        return txt(f"frase.certeza.{c.lado}", n=p.n)
+    if c.veredito != "PULAR":
+        if p.unica:
+            return txt("frase.unica", nome=p.unica[0], valor=p.unica[1], stat=STATS[p.stat])
+        return txt(f"frase.certeza.{c.lado}", n=p.n) if c.certeza else txtn(f"frase.todas.{c.lado}", p.n)
     a_favor = p.n_acima if c.lado == "ACIMA" else p.n_abaixo
     if not p.usadas:
-        return txt("frase.sem_dicas")
-    if a_favor == p.n:
-        return txtn(f"frase.todas.{c.lado}", p.n)
-    return txt(f"frase.parte.{c.lado}", a=a_favor, n=p.n) if a_favor * 2 > p.n else txtn("frase.possiveis", p.n)
+        motivo = txt("frase.sem_dicas")
+    elif a_favor == p.n:                       # todas de um lado, mas só depois de descartar uma dica
+        motivo = txtn(f"frase.todas.{c.lado}", p.n)
+    elif a_favor * 2 > p.n:
+        motivo = txt(f"frase.parte.{c.lado}", a=a_favor, n=p.n)
+    else:                                      # a conta pesa as cartas: a maioria pode estar do outro lado
+        motivo = txtn("frase.possiveis", p.n)
+    return motivo + "\n" + txt("frase.pular", lado=txt(f"palavra.{c.lado}"))
 
 
 def frase_avisos(avisos: list) -> str:
@@ -411,11 +414,11 @@ class Painel:
         t.itemconfig(self.titulo, text=txt(f"palavra.{c.veredito}"), fill=tinta, font=self.f_grande)
         t.itemconfig(self.frase, text=explicar(c), fill=tinta)
         t.itemconfig(self.icone, image=self.imagens[c.veredito], state="normal")
-        com_pct = c.veredito != "PULAR" and not c.certeza
+        com_pct = c.veredito == "PULAR"             # só o palpite tem chance; os outros dois são unânimes
         for item in (self.pct, self.barra):
             t.itemconfig(item, state="normal" if com_pct else "hidden")
         self._alinhar(0 if com_pct else 10)
-        t.itemconfig(self.pct, text=f"{c.confianca * 100:.0f}%", fill=tinta)
+        t.itemconfig(self.pct, text=f"{SETA[c.lado]} {c.confianca * 100:.0f}%", fill=tinta)
         t.itemconfig(self.carta, fill=TINTA, text=txt("carta_atual", nome=L.nome or txt("carta_sem_nome"),
                                                       valor=c.previsao.atual, stat=STATS[L.stat]))
         t.itemconfig(self.seq, text=txt("sequencia", n=L.sequencia) if L.sequencia else "")

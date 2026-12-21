@@ -16,9 +16,9 @@ const faixas = (deitada, ...cores) => `<svg viewBox="0 0 30 20">${cores.map((c, 
           : `<path fill="${c}" d="M${(i * 30) / cores.length} 0h${30 / cores.length}v20H${(i * 30) / cores.length}z"/>`).join("")}</svg>`;
 const OURO = '<svg viewBox="0 0 30 40"><path fill="#e8bf4c" d="M3 5l12-4 12 4v26l-12 8-12-8z"/></svg>';
 const RODADAS = [
-  { veredito: "ACIMA", stat: "PHY", valor: 41, nome: "Vega", ovr: 74, pos: "LW", dicas: [faixas(true, "#111", "#d00", "#fc0"), OURO, "CB"], a: 38, n: 39, pct: 97 },
-  { veredito: "ABAIXO", stat: "PAC", valor: 92, nome: "Rocco", ovr: 88, pos: "RW", dicas: [OURO, faixas(false, "#0a9046", "#fff", "#d22"), "CM"], a: 28, n: 28, pct: 99 },
-  { veredito: "PULAR", stat: "PAS", valor: 81, nome: "Nilo", ovr: 82, pos: "CM", dicas: [faixas(false, "#0b3d9c", "#fff", "#e11d2e"), OURO, "CM"], a: 0, n: 0, pct: 0 },
+  { veredito: "ACIMA", stat: "PHY", valor: 41, nome: "Vega", ovr: 74, pos: "LW", dicas: [faixas(true, "#111", "#d00", "#fc0"), OURO, "CB"], n: 34 },
+  { veredito: "ABAIXO", stat: "PAC", valor: 92, nome: "Rocco", ovr: 88, pos: "RW", dicas: [OURO, faixas(false, "#0a9046", "#fff", "#d22"), "CM"], n: 28 },
+  { veredito: "PULAR", stat: "PAS", valor: 81, nome: "Nilo", ovr: 82, pos: "CM", dicas: [faixas(false, "#0b3d9c", "#fff", "#e11d2e"), OURO, "CM"], a: 41, n: 73, pct: 56 },
 ];
 const SETAS = {
   ACIMA: "M32 5 59 34H44v24H20V34H5z", ABAIXO: "M32 59 5 30h15V6h24v24h15z",
@@ -41,7 +41,7 @@ function mostrarRodada() {
   $("r-seta").setAttribute("d", SETAS[r.veredito]);
   $("r-palavra").textContent = frase(`palavra.${r.veredito}`);
   $("r-frase").textContent = frase(`demo.${r.veredito}`, r);
-  $("r-pct").textContent = r.pct ? `${r.pct}%` : "";
+  $("r-pct").textContent = r.pct ? `↑ ${r.pct}%` : "";
 }
 
 function ligarLinks(p) {

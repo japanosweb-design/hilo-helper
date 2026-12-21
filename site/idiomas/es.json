@@ -8,7 +8,7 @@
   "nav.ajuda": "Ayuda",
 
   "titulo": "¿Mayor o menor? Mira el color.",
-  "subtitulo": "HiLo Helper lee el modo Higher or Lower de MADFUT 27 en tu móvil duplicado, compara las pistas con 21 mil cartas y muestra la respuesta en menos de un segundo.",
+  "subtitulo": "HiLo Helper lee el modo Higher or Lower de MADFUT 27 en tu móvil duplicado, compara las pistas con 21 mil cartas y muestra la respuesta en cerca de un segundo.",
   "baixar.windows": "Descargar para Windows",
   "baixar.detalhe": "Gratis, unos 90 MB. Windows 10 u 11, 64 bits.",
   "baixar.botao": "Descargar",
@@ -16,9 +16,9 @@
   "cafe": "Invítame a un café",
 
   "demo.proxima": "Ver otra ronda",
-  "demo.ACIMA": "{a} de {n} cartas posibles son mayores.",
-  "demo.ABAIXO": "Las {n} cartas que encontré son menores.",
-  "demo.PULAR": "Casi cara o cruz. ¿Sin saltos? Mayor.",
+  "demo.ACIMA": "Las {n} cartas posibles son mayores.",
+  "demo.ABAIXO": "Las {n} cartas posibles son menores.",
+  "demo.PULAR": "{a} de {n} cartas posibles son mayores. ¿Sin saltos? Mayor.",
   "palavra.ACIMA": "Mayor",
   "palavra.ABAIXO": "Menor",
   "palavra.PULAR": "Saltar",
@@ -56,7 +56,7 @@
   "jogar.texto": "Abre Higher or Lower en el móvil y deja la ventana de HiLo Helper al lado. Cada toque es tuyo: la app solo lee la pantalla.",
   "cor.ACIMA": "Elige Higher.",
   "cor.ABAIXO": "Elige Lower.",
-  "cor.PULAR": "Demasiado parejo. Usa un salto si tienes.",
+  "cor.PULAR": "Las cartas se reparten. Usa un salto o, si no tienes, sigue la flecha.",
 
   "ajuda.titulo": "Preguntas",
   "faq.toca": "¿Juega por mí?",

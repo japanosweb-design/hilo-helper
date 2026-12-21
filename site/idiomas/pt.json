@@ -8,7 +8,7 @@
   "nav.ajuda": "Ajuda",
 
   "titulo": "Acima ou abaixo? Olhe a cor.",
-  "subtitulo": "O HiLo Helper lê o modo Higher or Lower do MADFUT 27 no celular espelhado, compara as dicas com 21 mil cartas e mostra a resposta em menos de um segundo.",
+  "subtitulo": "O HiLo Helper lê o modo Higher or Lower do MADFUT 27 no celular espelhado, compara as dicas com 21 mil cartas e mostra a resposta em cerca de um segundo.",
   "baixar.windows": "Baixar para Windows",
   "baixar.detalhe": "Grátis, cerca de 90 MB. Windows 10 ou 11, 64 bits.",
   "baixar.botao": "Baixar",
@@ -16,9 +16,9 @@
   "cafe": "Me pague um café",
 
   "demo.proxima": "Ver outra rodada",
-  "demo.ACIMA": "{a} de {n} cartas possíveis são maiores.",
-  "demo.ABAIXO": "As {n} cartas que achei são menores.",
-  "demo.PULAR": "Quase cara ou coroa. Sem pulo? Acima.",
+  "demo.ACIMA": "As {n} cartas possíveis são maiores.",
+  "demo.ABAIXO": "As {n} cartas possíveis são menores.",
+  "demo.PULAR": "{a} de {n} cartas possíveis são maiores. Sem pulo? Acima.",
   "palavra.ACIMA": "Acima",
   "palavra.ABAIXO": "Abaixo",
   "palavra.PULAR": "Pular",
@@ -56,7 +56,7 @@
   "jogar.texto": "Abra o Higher or Lower no celular e deixe a janela do HiLo Helper ao lado. Todo toque é seu: o app só lê a tela.",
   "cor.ACIMA": "Escolha Higher.",
   "cor.ABAIXO": "Escolha Lower.",
-  "cor.PULAR": "Equilibrado demais. Use um pulo, se tiver.",
+  "cor.PULAR": "As cartas se dividem. Use um pulo ou, se não tiver, siga a seta.",
 
   "ajuda.titulo": "Dúvidas",
   "faq.toca": "Ele joga por mim?",

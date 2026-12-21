@@ -3,7 +3,7 @@
 **Higher or Lower in MADFUT 27, answered at a glance.** HiLo Helper reads the round from your mirrored phone, checks the
 three clues against more than 21,000 cards and shows a color: green for higher, blue for lower, yellow for skip.
 
-[![HiLo Helper showing Higher, 97%, beside a phone with a made-up round](site/previa.png)](https://nuccig.github.io/hilo-helper/)
+[![HiLo Helper showing Higher beside a phone with a made-up round](site/previa.png)](https://nuccig.github.io/hilo-helper/)
 
 ### [Download for Windows](https://github.com/nuccig/hilo-helper/releases/latest/download/HiLo-Helper-Setup.exe)
 
@@ -14,8 +14,9 @@ Free, no ads, no account. Windows 10 or 11, 64-bit, about 90 MB.
 
 ## What it does
 
-- Shows the answer in under a second, with the percentage when it isn't certain.
-- Tells you when a round is too close to call and a skip is worth it.
+- Says Higher or Lower only when every possible card is on that side.
+- When the cards are split, tells you to skip and gives you the best guess with its percentage.
+- Waits for all the clues before answering, usually about a second, so the answer doesn't change on you.
 - Works in English, Portuguese and Spanish.
 - Downloads new cards by itself and updates in one click.
 - Only looks at the picture of your phone on the PC. You make every tap: it doesn't touch the game or your phone.
@@ -45,7 +46,7 @@ Keep the phone window open. Other windows can cover it, but don't minimize it.
 - **Your call.** Outside help may go against the game's rules, so the decision to use it is yours.
 - **Private.** The reading happens on your PC and no picture of your phone is saved. The app only goes online to look for
   new cards and new versions on GitHub.
-- **Not magic.** It gives you the odds. A 90% answer still misses one time in ten.
+- **Not magic.** A new card may be missing from the data, and a 90% guess still misses one time in ten.
 
 ## Help and support
 
@@ -60,6 +61,7 @@ Keep the phone window open. Other windows can cover it, but don't minimize it.
 - The next card never ties, is never a goalkeeper and is never from a women's league.
 - Among the cards that match the three clues, it adds up how many are above and below the current stat. Cards the game
   draws more often weigh more (`pesos` in `config.json`).
+- All of them on one side: Higher or Lower. Split, or a clue had to be ignored: Skip, with the heavier side as the guess.
 - With few matching cards the percentage is pulled toward the overall rate, and it never goes above 99%, because a new
   card may be missing from the data.
 

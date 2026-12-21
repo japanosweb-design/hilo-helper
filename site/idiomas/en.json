@@ -8,7 +8,7 @@
   "nav.ajuda": "Help",
 
   "titulo": "Higher or lower? Look at the color.",
-  "subtitulo": "HiLo Helper reads the Higher or Lower mode of MADFUT 27 from your mirrored phone, checks the clues against 21,000 cards and shows the answer in under a second.",
+  "subtitulo": "HiLo Helper reads the Higher or Lower mode of MADFUT 27 from your mirrored phone, checks the clues against 21,000 cards and shows the answer in about a second.",
   "baixar.windows": "Download for Windows",
   "baixar.detalhe": "Free, about 90 MB. Windows 10 or 11, 64-bit.",
   "baixar.botao": "Download",
@@ -16,9 +16,9 @@
   "cafe": "Buy me a coffee",
 
   "demo.proxima": "Show another round",
-  "demo.ACIMA": "{a} of {n} possible cards are higher.",
-  "demo.ABAIXO": "The {n} cards I found are lower.",
-  "demo.PULAR": "Almost a coin toss. No skips left? Higher.",
+  "demo.ACIMA": "All {n} possible cards are higher.",
+  "demo.ABAIXO": "All {n} possible cards are lower.",
+  "demo.PULAR": "{a} of {n} possible cards are higher. No skips left? Higher.",
   "palavra.ACIMA": "Higher",
   "palavra.ABAIXO": "Lower",
   "palavra.PULAR": "Skip",
@@ -56,7 +56,7 @@
   "jogar.texto": "Open Higher or Lower on your phone and keep the HiLo Helper window beside it. You make every tap: the app only reads the screen.",
   "cor.ACIMA": "Choose Higher.",
   "cor.ABAIXO": "Choose Lower.",
-  "cor.PULAR": "Too close to call. Use a skip if you have one.",
+  "cor.PULAR": "The cards are split. Use a skip, or follow the arrow if you have none.",
 
   "ajuda.titulo": "Questions",
   "faq.toca": "Does it play for me?",
