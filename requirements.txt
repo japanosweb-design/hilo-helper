@@ -1,0 +1,7 @@
+numpy
+opencv-python-headless
+rapidocr>=3.0
+onnxruntime
+mss
+certifi
+pillow

@@ -1,0 +1,25 @@
+{
+  "captura": {
+    "modo": "janela",
+    "titulo_janela": ["AirMirror", "MADFUT"],
+    "adb": "adb",
+    "serial": "",
+    "regiao": [0, 0, 450, 950],
+    "intervalo_ms": 80
+  },
+  "leitura": {
+    "largura_ocr": 640,
+    "nota_minima": 0.50,
+    "threads_ocr": 6
+  },
+  "pesos": {
+    "bronze": 0.03,
+    "prata": 0.03,
+    "ouro": 1.0,
+    "especial": 2.58,
+    "por_ponto_ovr": 1.11,
+    "suavizacao": 0.25
+  },
+  "limiar_pular": 0.60,
+  "salvar_debug": true
+}
