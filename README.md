@@ -104,6 +104,7 @@ To preview the site: `copy projeto.json site\` and `python -m http.server -d sit
 ### New cards
 
 Actions → **Cards** → Run workflow. Installed apps notice the new package the next time they open.
+It takes about a minute. The source site sometimes ignores GitHub's servers: if the run fails, run it again.
 
 ### New version
 

@@ -12,6 +12,7 @@ concurrency: cards
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 6      # leva ~1 min; às vezes o madfutdata.com não responde ao GitHub: rode de novo
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
