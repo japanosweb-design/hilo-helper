@@ -89,7 +89,7 @@ class CapturaDemo:
 
 class Demo:
     def __init__(self, painel):
-        from .tutorial import FRACO, FUNDO, TINTA, botao
+        from .tutorial import FRACO, FUNDO, TINTA, Botao
         self.painel, self.i = painel, 0
         self.rodadas = rodadas(painel.laco.aj.motor)
         px, r = painel.px, painel.raiz
@@ -107,11 +107,11 @@ class Demo:
             w.pack(fill="x", padx=px(20), pady=y)
         barra = tk.Frame(j, bg=FUNDO, width=px(420))
         barra.pack(fill="x", padx=px(20), pady=px(14))
-        self.b_fechar = botao(painel, barra, self.fechar)
+        self.b_fechar = Botao(painel, barra, self.fechar)
         self.b_fechar.pack(side="left")
-        self.b_avancar = botao(painel, barra, lambda: self.ir(1), principal=True)
+        self.b_avancar = Botao(painel, barra, lambda: self.ir(1), principal=True)
         self.b_avancar.pack(side="right")
-        self.b_voltar = botao(painel, barra, lambda: self.ir(-1))
+        self.b_voltar = Botao(painel, barra, lambda: self.ir(-1))
         self.b_voltar.pack(side="right", padx=px(8))
         j.protocol("WM_DELETE_WINDOW", self.fechar)
         j.bind("<Escape>", lambda _: self.fechar())
@@ -137,9 +137,9 @@ class Demo:
         self.titulo.config(text=txt(chave + ".titulo"))
         self.texto.config(text=txt(chave + ".texto"))
         self.aviso.config(text=txt("demo.aviso"))
-        self.b_fechar.config(text=txt("demo.fechar"))
-        self.b_voltar.config(text=txt("tutorial.voltar"), state="normal" if self.i else "disabled")
-        self.b_avancar.config(text=txt("tutorial.avancar" if self.i + 1 < len(self.rodadas) else "tutorial.concluir"))
+        self.b_fechar.rotular(txt("demo.fechar"))
+        self.b_voltar.rotular(txt("tutorial.voltar"), ligado=self.i > 0)
+        self.b_avancar.rotular(txt("tutorial.avancar" if self.i + 1 < len(self.rodadas) else "demo.concluir"))
 
     def fechar(self):
         self.painel.laco.demo = self.painel.demo = None

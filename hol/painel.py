@@ -134,6 +134,10 @@ class Painel:
     def fonte(self, tam: int, familia: str = "Segoe UI") -> tkfont.Font:
         return tkfont.Font(family=familia, size=-self.px(tam))       # negativo = pixels, acompanha self.esc
 
+    def fonte_mede(self, fonte, texto: str) -> float:
+        """Largura do texto em px a 100%."""
+        return tkfont.Font(font=fonte).measure(texto) / self.esc
+
     def _imagem(self, nome: str, larg: float, alt: float, pintar) -> ImageTk.PhotoImage:
         """Desenha 4x maior e reduz: bordas lisas, que o Canvas do Tk não faz."""
         w, h = self.px(larg), self.px(alt)

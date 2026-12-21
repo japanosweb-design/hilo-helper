@@ -39,7 +39,7 @@
   "sac.titulo": "Não aparece o botão \"Executar assim mesmo\"",
   "sac.texto": "Seu PC está com o Controle Inteligente de Aplicativos ligado. Ele bloqueia todo app sem assinatura e não permite liberar um só. Não recomendamos desligar essa proteção só por causa do HiLo Helper. Planejamos oferecer o app na Microsoft Store, o que resolve isso.",
   "instalar.3.titulo": "Siga o guia de configuração",
-  "instalar.3.texto": "O app abre com um guia curto: idioma, celular, espelhamento e um teste. Há também uma demonstração com rodadas inventadas, para ver funcionando antes de conectar o celular.",
+  "instalar.3.texto": "O app abre com um guia de três passos e avisa quando achou o seu celular. Há também uma demonstração com rodadas inventadas, para ver funcionando antes de conectar o celular.",
 
   "usar.titulo": "Coloque o celular na tela do PC",
   "usar.texto": "O HiLo Helper lê a janela que mostra o seu celular, então primeiro é preciso espelhar. O guia do app mostra estes mesmos passos.",
@@ -66,7 +66,7 @@
   "faq.dados": "Ele envia meus dados para algum lugar?",
   "faq.dados.r": "Não. A leitura acontece no seu PC e nenhuma imagem do celular é salva. O app só usa a internet para procurar cartas e versões novas no GitHub.",
   "faq.janela": "Aparece \"Cadê o celular?\"",
-  "faq.janela.r": "Veja se a janela do espelhamento está aberta e não está minimizada. Depois abra Menu, Guia de configuração, e escolha a janela de novo no passo 4.",
+  "faq.janela.r": "Veja se a janela do espelhamento está aberta e não está minimizada. Depois abra Menu, Guia de configuração, e clique em \"Escolher outra janela\" no passo 2.",
   "faq.atualizar": "Como atualizo?",
   "faq.atualizar.r": "As cartas novas são baixadas sozinhas quando o app abre. Quando sai uma versão nova, \"Nova versão\" aparece no rodapé da janela: clique e o app se atualiza e reabre.",
   "faq.remover": "Como desinstalo?",

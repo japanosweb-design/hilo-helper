@@ -60,6 +60,22 @@ def listar_janelas() -> list:
     return saida
 
 
+def programa(hwnd) -> str:
+    """Nome do executável dono da janela ("scrcpy.exe"), ou "" se o sistema não deixar ver."""
+    import ctypes
+    from ctypes import wintypes
+    k32, pid = ctypes.WinDLL("kernel32"), wintypes.DWORD()
+    k32.OpenProcess.restype = wintypes.HANDLE
+    ctypes.windll.user32.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(pid))
+    alca = k32.OpenProcess(0x1000, False, pid.value)          # PROCESS_QUERY_LIMITED_INFORMATION
+    if not alca:
+        return ""
+    buf, n = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+    ok = k32.QueryFullProcessImageNameW(wintypes.HANDLE(alca), 0, buf, ctypes.byref(n))
+    k32.CloseHandle(wintypes.HANDLE(alca))
+    return buf.value.rsplit("\\", 1)[-1].lower() if ok else ""
+
+
 def _abrir_mss():
     import mss
     fabrica = getattr(mss, "MSS", None) or mss.mss

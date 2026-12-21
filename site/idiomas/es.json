@@ -39,7 +39,7 @@
   "sac.titulo": "No aparece el botón \"Ejecutar de todas formas\"",
   "sac.texto": "Tu PC tiene activado el Control inteligente de aplicaciones. Bloquea toda app sin firma y no permite autorizar una sola. No recomendamos desactivar esa protección solo por HiLo Helper. Planeamos ofrecer la app en Microsoft Store, lo que resuelve esto.",
   "instalar.3.titulo": "Sigue la guía de configuración",
-  "instalar.3.texto": "La app se abre con una guía corta: idioma, móvil, duplicación y una prueba. También hay una demostración con rondas inventadas, para verla funcionar antes de conectar el móvil.",
+  "instalar.3.texto": "La app se abre con una guía de tres pasos y avisa cuando encontró tu móvil. También hay una demostración con rondas inventadas, para verla funcionar antes de conectar el móvil.",
 
   "usar.titulo": "Pon tu móvil en la pantalla del PC",
   "usar.texto": "HiLo Helper lee la ventana que muestra tu móvil, así que primero hay que duplicarlo. La guía de la app muestra estos mismos pasos.",
@@ -66,7 +66,7 @@
   "faq.dados": "¿Envía mis datos a algún lugar?",
   "faq.dados.r": "No. La lectura ocurre en tu PC y no se guarda ninguna imagen del móvil. La app solo usa internet para buscar cartas y versiones nuevas en GitHub.",
   "faq.janela": "Aparece \"¿Y el móvil?\"",
-  "faq.janela.r": "Comprueba que la ventana de duplicación esté abierta y sin minimizar. Luego abre Menú, Guía de configuración, y elige la ventana otra vez en el paso 4.",
+  "faq.janela.r": "Comprueba que la ventana de duplicación esté abierta y sin minimizar. Luego abre Menú, Guía de configuración, y haz clic en \"Elegir otra ventana\" en el paso 2.",
   "faq.atualizar": "¿Cómo la actualizo?",
   "faq.atualizar.r": "Las cartas nuevas se descargan solas al abrir la app. Cuando sale una versión nueva, \"Nueva versión\" aparece en la parte inferior de la ventana: haz clic y la app se actualiza y se vuelve a abrir.",
   "faq.remover": "¿Cómo la desinstalo?",

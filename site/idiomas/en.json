@@ -39,7 +39,7 @@
   "sac.titulo": "There's no \"Run anyway\" button",
   "sac.texto": "Your PC has Smart App Control turned on. It blocks every app without a signature and has no exception for a single app. We don't recommend turning off that protection just for HiLo Helper. We plan to offer the app in the Microsoft Store, which solves this.",
   "instalar.3.titulo": "Follow the setup guide",
-  "instalar.3.texto": "The app opens with a short guide: language, phone, mirroring and a test. There's also a demo with made-up rounds, so you can see it working before you connect your phone.",
+  "instalar.3.texto": "The app opens with a three-step guide and shows when it has found your phone. There's also a demo with made-up rounds, so you can see it working before you connect your phone.",
 
   "usar.titulo": "Put your phone on the PC screen",
   "usar.texto": "HiLo Helper reads the window that shows your phone, so you need to mirror it first. The guide in the app walks you through these same steps.",
@@ -66,7 +66,7 @@
   "faq.dados": "Does it send my data anywhere?",
   "faq.dados.r": "No. The reading happens on your PC and no picture of your phone is saved. The app only goes online to look for new cards and new versions on GitHub.",
   "faq.janela": "It says \"Where's the phone?\"",
-  "faq.janela.r": "Check that the mirroring window is open and not minimized. Then open Menu, Setup guide, and pick the window again in step 4.",
+  "faq.janela.r": "Check that the mirroring window is open and not minimized. Then open Menu, Setup guide, and click \"Choose another window\" in step 2.",
   "faq.atualizar": "How do I update?",
   "faq.atualizar.r": "New cards download by themselves when the app opens. When there's a new version, \"New version\" appears at the bottom of the window: click it and the app updates and reopens.",
   "faq.remover": "How do I uninstall it?",
