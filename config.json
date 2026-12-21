@@ -1,7 +1,7 @@
 {
   "captura": {
     "modo": "janela",
-    "titulo_janela": ["AirMirror", "MADFUT"],
+    "titulo_janela": ["AirMirror"],
     "adb": "adb",
     "serial": "",
     "regiao": [0, 0, 450, 950],
@@ -19,7 +19,5 @@
     "especial": 2.58,
     "por_ponto_ovr": 1.11,
     "suavizacao": 0.25
-  },
-  "limiar_pular": 0.60,
-  "salvar_debug": true
+  }
 }

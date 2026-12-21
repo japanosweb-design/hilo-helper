@@ -1,0 +1,34 @@
+name: "Relatar um bug (Português)"
+description: "Algo no HiLo Helper não funciona"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Obrigado por avisar. Se você veio pelo app, versão, sistema e idioma já estão preenchidos."
+  - type: input
+    id: version
+    attributes:
+      label: "Versão do app"
+      description: "Aparece no fim do Menu, por exemplo 1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: "Sistema operacional"
+      placeholder: "Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: "Idioma"
+      placeholder: "Português"
+  - type: textarea
+    id: details
+    attributes:
+      label: "O que aconteceu?"
+      description: "Conte o que aconteceu, o que você esperava e como fazer acontecer de novo. Um print ajuda muito. Arraste para a caixa de texto. Antes, esconda o que for pessoal."
+    validations:
+      required: true

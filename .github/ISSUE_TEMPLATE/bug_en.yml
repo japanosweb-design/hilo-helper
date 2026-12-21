@@ -1,0 +1,34 @@
+name: "Bug report (English)"
+description: "Something in HiLo Helper is not working"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for reporting. If you came from the app, version, system and language are already filled in."
+  - type: input
+    id: version
+    attributes:
+      label: "App version"
+      description: "Menu shows it at the bottom, for example 1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: "Operating system"
+      placeholder: "Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: "Language"
+      placeholder: "English"
+  - type: textarea
+    id: details
+    attributes:
+      label: "What happened?"
+      description: "Say what happened, what you expected, and how to make it happen again. A screenshot helps a lot. Drag it into the text box. Hide anything personal first."
+    validations:
+      required: true

@@ -1,0 +1,113 @@
+# PR: testa e gera o instalador como artefato. Tag v*: faz o mesmo e cria a Release em RASCUNHO (quem publica é o dono).
+name: Build
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: "**/requirements.txt"
+      - run: pip install -r empacotar/requirements.txt
+
+      - name: Check version and links
+        id: versao
+        run: |
+          versao=$(python -c "import hol; print(hol.VERSAO)")
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$GITHUB_REF_NAME" = "v$versao" ] || { echo "::error::Tag $GITHUB_REF_NAME differs from hol/__init__.py ($versao)"; exit 1; }
+            ! grep -q CHANGE_ME projeto.json || { echo "::error::Fill in BMC_URL in projeto.json before releasing"; exit 1; }
+          elif grep -q CHANGE_ME projeto.json; then
+            echo "::warning::BMC_URL in projeto.json is still a placeholder"
+          fi
+
+      - name: Get cards package
+        run: |
+          mkdir cartas
+          if gh release download cards --pattern "cards.*" --dir cartas; then
+            python - <<'PY'
+          import json, pathlib
+          from hol import rede
+          rede.instalar_cartas(pathlib.Path("cartas/cards.zip").read_bytes(), json.loads(pathlib.Path("cartas/cards.json").read_text()))
+          PY
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::Run the Cards workflow before the first release"; exit 1
+          else
+            echo "::warning::No cards release yet: reading tests are skipped"
+          fi
+
+      - name: Self-test
+        run: python -m hol.testes ${{ github.ref_type == 'tag' && '--completo' || '' }}
+      - run: pyinstaller --noconfirm --log-level WARN empacotar/hilo.spec
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DVERSAO=${{ steps.versao.outputs.versao }}" empacotar\instalador.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Install, launch and uninstall
+        shell: pwsh
+        run: |
+          # /SILENT é o que a atualização pelo app usa: tem que instalar e reabrir sozinho
+          # (sem -Wait: ele espera também os processos filhos, e o app reaberto não fecha)
+          function Install-App {
+            $p = Start-Process dist\HiLo-Helper-Setup.exe "/SILENT", "/NORESTART" -PassThru
+            if (-not $p.WaitForExit(180000)) { throw "the installer did not finish" }
+            if ($p.ExitCode) { throw "the installer returned $($p.ExitCode)" }
+          }
+          Install-App
+          $log = "$env:LOCALAPPDATA\HiLo Helper\registros\ajudante.log"
+          $esperado = if (Test-Path cartas\cards.json) { "pronto em" } else { "estado: sem_cartas" }
+          for ($i = 0; $i -lt 60 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern $esperado -Quiet)); $i++) { Start-Sleep 1 }
+          if (Test-Path $log) { Get-Content $log }
+          if ($i -eq 60) { throw "missing in the log: $esperado" }
+          if (-not (Get-Process "HiLo Helper" -ErrorAction SilentlyContinue)) { throw "the app did not stay open after a silent install" }
+          # instalar por cima, com o app aberto
+          Install-App
+          Start-Sleep 5
+          if (@(Get-Process "HiLo Helper").Count -ne 1) { throw "updating over a running app failed" }
+          Get-Process "HiLo Helper" | Stop-Process -Force
+          Start-Sleep 2
+          Start-Process -Wait "$env:LOCALAPPDATA\Programs\HiLo Helper\unins000.exe" "/VERYSILENT"
+          Start-Sleep 3
+          if (Test-Path "$env:LOCALAPPDATA\HiLo Helper") { throw "uninstall left user data behind" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HiLo-Helper-Setup
+          path: dist/HiLo-Helper-Setup.exe
+          retention-days: 7
+
+  draft-release:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: HiLo-Helper-Setup
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" HiLo-Helper-Setup.exe --draft --verify-tag --generate-notes --title "HiLo Helper ${GITHUB_REF_NAME#v}"

@@ -3,9 +3,13 @@
 - janela: fotografa a área da janela de espelhamento (scrcpy, AirPlay etc.) pelo título.
 - adb:    pede o print direto ao Android (não depende de janela, um pouco mais lento).
 - regiao: fotografa um retângulo fixo da tela.
+
+Cada captura tem capturar() -> imagem ou None; no segundo caso, `erro` traz o código do estado
+("estado.<erro>" nos textos) e `detalhe` a mensagem técnica. Para outro sistema, basta uma classe assim.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 
@@ -30,7 +34,7 @@ def _preparar_dpi():
 
 
 def listar_janelas() -> list:
-    """[(hwnd, titulo)] das janelas visíveis com título."""
+    """[(hwnd, titulo)] das janelas visíveis com título, menos as deste programa."""
     if not EH_WINDOWS:
         return []
     import ctypes
@@ -40,7 +44,11 @@ def listar_janelas() -> list:
     PROTO = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def cb(hwnd, _):
-        if user32.IsWindowVisible(hwnd):
+        pid, oculta = wintypes.DWORD(), ctypes.c_int()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        # apps da Store suspensos continuam "visíveis", mas ocultos pelo sistema (14 = DWMWA_CLOAKED)
+        ctypes.windll.dwmapi.DwmGetWindowAttribute(wintypes.HWND(hwnd), 14, ctypes.byref(oculta), 4)
+        if user32.IsWindowVisible(hwnd) and pid.value != os.getpid() and not oculta.value:
             n = user32.GetWindowTextLengthW(hwnd)
             if n > 0:
                 buf = ctypes.create_unicode_buffer(n + 1)
@@ -50,6 +58,22 @@ def listar_janelas() -> list:
 
     user32.EnumWindows(PROTO(cb), 0)
     return saida
+
+
+def programa(hwnd) -> str:
+    """Nome do executável dono da janela ("scrcpy.exe"), ou "" se o sistema não deixar ver."""
+    import ctypes
+    from ctypes import wintypes
+    k32, pid = ctypes.WinDLL("kernel32"), wintypes.DWORD()
+    k32.OpenProcess.restype = wintypes.HANDLE
+    ctypes.windll.user32.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(pid))
+    alca = k32.OpenProcess(0x1000, False, pid.value)          # PROCESS_QUERY_LIMITED_INFORMATION
+    if not alca:
+        return ""
+    buf, n = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+    ok = k32.QueryFullProcessImageNameW(wintypes.HANDLE(alca), 0, buf, ctypes.byref(n))
+    k32.CloseHandle(wintypes.HANDLE(alca))
+    return buf.value.rsplit("\\", 1)[-1].lower() if ok else ""
 
 
 def _abrir_mss():
@@ -127,36 +151,36 @@ class CapturaJanela:
         # aceita um trecho de título ou uma lista deles (vale a primeira janela que bater com qualquer um)
         lista = titulo if isinstance(titulo, (list, tuple)) else [titulo]
         self.titulos = [str(t).lower() for t in lista if t]
-        self.titulo = " / ".join(self.titulos)
         self.sct = None
-        self.erro = ""
+        self.erro = self.detalhe = ""
         self.metodo = ""           # "direta" (lê a janela mesmo coberta) ou "tela" (precisa estar visível)
         self.janela = ""
         self._direta_ok = True
         _preparar_dpi()
 
     def _achar(self):
-        janelas = [(h, t) for h, t in listar_janelas() if "higher or lower - ajudante" not in t.lower()]
+        janelas = listar_janelas()
         for trecho in self.titulos:                  # a ordem da lista é a ordem de preferência
-            for h, t in janelas:
-                if trecho in t.lower():
-                    return h, t
+            for bate in (str.__eq__, str.__contains__):      # título igual ganha de título parecido
+                for h, t in janelas:
+                    if bate(t.lower(), trecho):
+                        return h, t
         return None
 
     def capturar(self):
         if not EH_WINDOWS:
-            self.erro = "captura por janela só funciona no Windows"
+            self.erro = "so_windows"
             return None
         import ctypes
         from ctypes import wintypes
         user32 = ctypes.windll.user32
         achada = self._achar()
         if not achada:
-            self.erro = f'não achei janela com "{self.titulo}" no título (veja iniciar.bat --listar-janelas)'
+            self.erro = "sem_janela"
             return None
         hwnd, self.janela = achada
         if user32.IsIconic(hwnd):
-            self.erro = "a janela do celular está minimizada"
+            self.erro = "minimizada"
             return None
         rc = wintypes.RECT()
         user32.GetClientRect(hwnd, ctypes.byref(rc))
@@ -164,7 +188,7 @@ class CapturaJanela:
         user32.ClientToScreen(hwnd, ctypes.byref(pt))
         larg, alt = rc.right - rc.left, rc.bottom - rc.top
         if larg < 120 or alt < 200:
-            self.erro = "a janela do celular está pequena demais"
+            self.erro = "janela_pequena"
             return None
         if self._direta_ok:
             try:
@@ -188,7 +212,7 @@ class CapturaRegiao:
     def __init__(self, regiao):
         self.regiao = [int(v) for v in regiao]
         self.sct = None
-        self.erro = ""
+        self.erro = self.detalhe = ""
         _preparar_dpi()
 
     def capturar(self):
@@ -204,24 +228,24 @@ class CapturaAdb:
 
     def __init__(self, adb: str = "adb", serial: str = ""):
         self.cmd = [adb] + (["-s", serial] if serial else []) + ["exec-out", "screencap", "-p"]
-        self.erro = ""
+        self.erro = self.detalhe = ""
 
     def capturar(self):
         try:
             extra = {"creationflags": 0x08000000} if EH_WINDOWS else {}   # sem abrir janela preta
             r = subprocess.run(self.cmd, capture_output=True, timeout=8, **extra)
         except FileNotFoundError:
-            self.erro = "adb não encontrado (instale o scrcpy/platform-tools ou ajuste 'adb' no config.json)"
+            self.erro, self.detalhe = "erro_captura", "adb não encontrado"
             return None
         except subprocess.TimeoutExpired:
-            self.erro = "o adb demorou demais para responder"
+            self.erro, self.detalhe = "erro_captura", "o adb demorou demais para responder"
             return None
         if r.returncode != 0 or len(r.stdout) < 1000:
-            self.erro = "adb sem imagem: " + (r.stderr.decode(errors="ignore").strip()[:80] or "celular conectado e autorizado?")
+            self.erro, self.detalhe = "erro_captura", "adb sem imagem: " + r.stderr.decode(errors="ignore").strip()[:80]
             return None
         img = cv2.imdecode(np.frombuffer(r.stdout, np.uint8), cv2.IMREAD_COLOR)
         if img is None:
-            self.erro = "não consegui decodificar o print do adb"
+            self.erro, self.detalhe = "erro_captura", "não consegui decodificar a imagem do adb"
             return None
         self.erro = ""
         return img
@@ -233,27 +257,5 @@ def criar(cfg: dict):
         return CapturaAdb(cfg.get("adb") or "adb", cfg.get("serial") or "")
     if modo in ("regiao", "região"):
         return CapturaRegiao(cfg.get("regiao") or [0, 0, 450, 950])
-    return CapturaJanela(cfg.get("titulo_janela") or "MADFUT")
+    return CapturaJanela(cfg.get("titulo_janela") or "AirMirror")
 
-
-def main(argv=None) -> int:
-    """Teste rápido:  python -m hol.captura "trecho do título"  -> salva debug/teste_captura.png"""
-    import sys as _sys
-    from pathlib import Path
-    args = list(_sys.argv[1:] if argv is None else argv)
-    titulo = args[0] if args else "MADFUT"
-    _preparar_dpi()
-    cap = CapturaJanela(titulo)
-    img = cap.capturar()
-    if img is None:
-        print("sem imagem:", cap.erro)
-        return 1
-    pasta = Path(__file__).resolve().parent.parent / "debug"
-    pasta.mkdir(exist_ok=True)
-    cv2.imwrite(str(pasta / "teste_captura.png"), img)
-    print(f'janela "{cap.janela}" capturada pelo modo {cap.metodo}: {img.shape[1]}x{img.shape[0]} -> debug/teste_captura.png')
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

@@ -6,60 +6,68 @@ Direção é cor + seta + palavra (verde ACIMA, azul ABAIXO, amarelo PULAR), par
 from __future__ import annotations
 
 import ctypes
+import logging
 import math
 import queue
 import sys
+import threading
 import time
 import tkinter as tk
 import tkinter.font as tkfont
-from pathlib import Path
+import webbrowser
 
 from PIL import Image, ImageChops, ImageDraw, ImageStat, ImageTk
 
-TITULO_JANELA = "Higher or Lower - ajudante"        # captura.py ignora janelas com este título
-LARG, ALT = 400, 346                                # em px a 100%; tudo é multiplicado pela escala da tela
+from . import VERSAO, rede, textos
+from .pastas import PROJETO, gravar_preferencias, ler_preferencias
+from .textos import t as txt, tn as txtn
+
+log = logging.getLogger("hol")
+LARG, ALT = 400, 376                                # em px a 100%; tudo é multiplicado pela escala da tela
+Y_AVISO, Y_RODAPE = 312, 346                        # faixa de avisos; barra do café e do menu
 Y_FOLHA = 142                                       # onde começa a folha branca
 
 FOLHA, TINTA, FRACO = "#ffffff", "#231942", "#6a6385"
 DISCO, DISCO_CLARO, DISCO_VAZIO = "#231942", "#cdc2ee", "#efecf8"
 AVISO_FUNDO, AVISO_TINTA = "#fff1cc", "#6b4700"
+RODAPE, LINK = "#f4f1fb", "#5b3fc0"
+CAFE, CAFE_TINTA = "#ffdd00", "#0d0c22"              # cores do Buy Me a Coffee
 NEUTRO = ("#e7e2f5", TINTA)
 CORES = {"ACIMA": ("#0b8a4b", "#ffffff"), "ABAIXO": ("#2459d6", "#ffffff"), "PULAR": ("#ffc23c", "#3a2600")}
-PALAVRA = {"ACIMA": "Acima", "ABAIXO": "Abaixo", "PULAR": "Pular"}
-NOME_STAT = {"ovr": "Rating", "pac": "PAC", "sho": "SHO", "pas": "PAS", "dri": "DRI", "def": "DEF", "phy": "PHY"}
+STATS = {"ovr": "Rating", "pac": "PAC", "sho": "SHO", "pas": "PAS", "dri": "DRI", "def": "DEF", "phy": "PHY"}   # como o jogo escreve
+SETA = {"ACIMA": "\u2191", "ABAIXO": "\u2193"}
 PASTA_CAMPO = {"tipo": "tipos", "clube": "clubes", "liga": "ligas", "nacao": "nacoes"}
-
-# trecho do status -> (título, o que fazer)
-ESPERAS = (
-    ("não achei janela", "Cadê o celular?", "Abra o AirMirror e espelhe a tela do iPhone."),
-    ("minimizada", "Janela minimizada", "Restaure a janela do celular para eu enxergar o jogo."),
-    ("pequena demais", "Janela pequena", "Aumente a janela do celular para eu conseguir ler."),
-    ("revelando", "Revelando…", "Já leio a próxima carta."),
-    ("aguardando a pergunta", "Quase lá", "Esperando a pergunta aparecer."),
-    ("lendo as dicas", "Lendo as dicas", "Um instante."),
-    ("procurando o jogo", "Procurando o jogo", "Abra o Higher or Lower no celular."),
-    ("não achei a carta", "Procurando o jogo", "Abra o Higher or Lower no celular."),
-    ("nenhum texto", "Procurando o jogo", "Abra o Higher or Lower no celular."),
-    ("erro ao carregar", "Não consegui abrir", None),
-)
 
 
 def explicar(c) -> str:
     """A frase que sustenta o veredito."""
     p = c.previsao
-    if c.veredito == "PULAR":
-        return f"Quase cara ou coroa. Sem pulo? {PALAVRA[c.lado]}."
-    comp = "maior" if c.lado == "ACIMA" else "menor"
-    if p.unica:
-        return f"Só pode ser {p.unica[0]}, com {p.unica[1]} de {NOME_STAT[p.stat]}."
-    if c.certeza:
-        return f"As {p.n} cartas possíveis são {comp}es."
+    if c.veredito != "PULAR":
+        if p.unica:
+            return txt("frase.unica", nome=p.unica[0], valor=p.unica[1], stat=STATS[p.stat])
+        return txt(f"frase.certeza.{c.lado}", n=p.n) if c.certeza else txtn(f"frase.todas.{c.lado}", p.n)
     a_favor = p.n_acima if c.lado == "ACIMA" else p.n_abaixo
     if not p.usadas:
-        return "Chute pela média de todas as cartas."
-    if a_favor == p.n:
-        return f"As {p.n} cartas que achei são {comp}es."
-    return f"{a_favor} de {p.n} cartas possíveis são {comp}es." if a_favor * 2 > p.n else f"{p.n} cartas possíveis."
+        motivo = txt("frase.sem_dicas")
+    elif a_favor == p.n:                       # todas de um lado, mas só depois de descartar uma dica
+        motivo = txtn(f"frase.todas.{c.lado}", p.n)
+    elif a_favor * 2 > p.n:
+        motivo = txt(f"frase.parte.{c.lado}", a=a_favor, n=p.n)
+    else:                                      # a conta pesa as cartas: a maioria pode estar do outro lado
+        motivo = txtn("frase.possiveis", p.n)
+    return motivo + "\n" + txt("frase.pular", lado=txt(f"palavra.{c.lado}"))
+
+
+def frase_avisos(avisos: list) -> str:
+    partes = []
+    for chave, v in avisos:
+        if "n" in v:
+            partes.append(txtn(chave, v["n"]))
+        elif "campos" in v:
+            partes.append(txt(chave, campos=", ".join(txt(f"campo.{c}") for c in v["campos"])))
+        else:
+            partes.append(txt(chave))
+    return " | ".join(partes)
 
 
 def misturar(a: str, b: str, t: float) -> str:
@@ -86,10 +94,10 @@ def _animacoes_ligadas() -> bool:
 
 
 class Painel:
-    def __init__(self, laco, pasta_assets: Path, segundos: float = 0.0):
-        self.laco, self.fila, self.assets = laco, laco.fila, Path(pasta_assets)
+    def __init__(self, laco, segundos: float = 0.0):
+        self.laco, self.fila, self.assets = laco, laco.fila, laco.pasta_dados / "assets"
         self.raiz = r = tk.Tk()
-        r.title(TITULO_JANELA)
+        r.title("HiLo Helper")
         r.resizable(False, False)
         r.attributes("-topmost", True)
         self.esc = max(1.0, r.winfo_fpixels("1i") / 96.0)
@@ -104,16 +112,23 @@ class Painel:
         self.atual = None                   # o que está na tela, para não repetir a animação à toa
         self.recado_ate = 0.0
         self.esperando = True
+        self.status = "carregando"
+        self.tarefas = queue.Queue()        # o que as threads de rede pedem para a janela fazer
+        self.programa = None                # versão nova encontrada
+        self.baixando = False
+        self.tutorial = self.demo = None    # janelas auxiliares abertas
 
         self._montar()
-        self._espera("Preparando", "Carregando as cartas e o leitor de tela.")
-        for tecla in ("s", "S"):
-            r.bind(tecla, self.salvar)
+        self._status(self.status)
+        r.bind("<F10>", self.abrir_menu)
         r.bind("<Escape>", self.sair)
         r.protocol("WM_DELETE_WINDOW", self.sair)
         if segundos > 0:
             r.after(int(segundos * 1000), self.sair)
         r.after(15, self._quadro)
+        self.procurar_programa(avisar=False)
+        if not ler_preferencias().get("tutorial_visto") and segundos <= 0:
+            r.after(400, self.abrir_tutorial)
 
     # ---------------------------------------------------------------- desenho
     def px(self, v: float) -> int:
@@ -121,6 +136,10 @@ class Painel:
 
     def fonte(self, tam: int, familia: str = "Segoe UI") -> tkfont.Font:
         return tkfont.Font(family=familia, size=-self.px(tam))       # negativo = pixels, acompanha self.esc
+
+    def fonte_mede(self, fonte, texto: str) -> float:
+        """Largura do texto em px a 100%."""
+        return tkfont.Font(font=fonte).measure(texto) / self.esc
 
     def _imagem(self, nome: str, larg: float, alt: float, pintar) -> ImageTk.PhotoImage:
         """Desenha 4x maior e reduz: bordas lisas, que o Canvas do Tk não faz."""
@@ -173,14 +192,38 @@ class Painel:
         self.seq = t.create_text(px(LARG - 24), px(168), anchor="e", fill=FRACO, font=self.fonte(13))
         self.f_dica, self.f_pos = self.fonte(13, "Segoe UI Semibold"), self.fonte(20, "Segoe UI Black")
 
-        self.faixa = t.create_rectangle(0, px(ALT - 34), px(LARG), px(ALT), width=0)
-        self.rodape = t.create_text(px(24), px(ALT - 17), anchor="w", font=self.fonte(12), width=px(LARG - 130))
-        self.botao = t.create_text(px(LARG - 24), px(ALT - 17), anchor="e", text="Salvar print (S)",
-                                   font=self.fonte(12, "Segoe UI Semibold"), fill="#5b3fc0", tags="botao")
-        t.tag_bind("botao", "<Button-1>", self.salvar)
-        t.tag_bind("botao", "<Enter>", lambda _: t.config(cursor="hand2"))
-        t.tag_bind("botao", "<Leave>", lambda _: t.config(cursor=""))
+        self.faixa = t.create_rectangle(0, px(Y_AVISO), px(LARG), px(Y_RODAPE), width=0)
+        self.rodape = t.create_text(px(24), px((Y_AVISO + Y_RODAPE) / 2), anchor="w", font=self.fonte(12), width=px(LARG - 48))
+        meio, f = px((Y_RODAPE + ALT) / 2), self.fonte(12, "Segoe UI Semibold")
+        t.create_rectangle(0, px(Y_RODAPE), px(LARG), px(ALT), width=0, fill=RODAPE)
+        self.f_cafe = f
+        self.chip = t.create_image(px(16), meio, anchor="w", tags="cafe")
+        self.cafe = t.create_text(px(42), meio, anchor="w", font=f, fill=CAFE_TINTA, tags="cafe")
+        self.novidade = t.create_text(px(LARG / 2 + 20), meio, font=f, fill=CORES["ACIMA"][0], tags="novidade")
+        self.menu = t.create_text(px(LARG - 24), meio, anchor="e", font=f, fill=LINK, tags="menu")
+        for tag, acao in (("cafe", self.abrir_cafe), ("novidade", self.atualizar_programa), ("menu", self.abrir_menu)):
+            t.tag_bind(tag, "<Button-1>", acao)
+            t.tag_bind(tag, "<Enter>", lambda _: t.config(cursor="hand2"))
+            t.tag_bind(tag, "<Leave>", lambda _: t.config(cursor=""))
+        self._textos_fixos()
         self._aviso("")
+
+    def _chip(self, larg: float) -> ImageTk.PhotoImage:
+        """O selo amarelo do Buy Me a Coffee, na largura do texto do idioma: copo de tampa à esquerda."""
+        def pintar(d, e):
+            def p(*pontos):
+                d.polygon([(x * e, y * e) for x, y in pontos], fill=CAFE_TINTA)
+            d.rounded_rectangle((0, 0, larg * e - 1, 22 * e - 1), 5 * e, fill=CAFE)
+            p((11, 4), (18, 4), (18.7, 5.6), (10.3, 5.6))
+            d.rounded_rectangle(tuple(v * e for v in (9, 5.4, 20, 7.6)), 0.8 * e, fill=CAFE_TINTA)
+            p((10.2, 8.6), (18.8, 8.6), (17.4, 18), (11.6, 18))
+        return self._imagem("cafe", larg, 22, pintar)
+
+    def _textos_fixos(self):
+        self.tela.itemconfig(self.cafe, text=txt("cafe"))
+        self.tela.itemconfig(self.chip, image=self._chip(self.f_cafe.measure(txt("cafe")) / self.esc + 36))
+        self.tela.itemconfig(self.menu, text="\u2261 " + txt("menu"))
+        self.tela.itemconfig(self.novidade, text=txt("novidade") if self.programa else "")
 
     def _alinhar(self, desce: float):
         """Sem a barra embaixo, o conjunto desce para ficar centrado no painel."""
@@ -257,13 +300,13 @@ class Painel:
                               fill="#ffffff" if conhecida else FRACO, tags="dica")
             aj = self.laco.aj
             if not conhecida:
-                rotulo = "Não reconheci"
+                rotulo = txt("dica.desconhecida")
             elif campo in c.previsao.ignoradas:
-                rotulo = "Ignorada"
+                rotulo = txt("dica.ignorada")
             elif campo == "posicao":
-                rotulo = "Posição"
+                rotulo = txt("dica.posicao")
             else:
-                rotulo = " ou ".join(aj.rotulo(campo, v) for v in [d.valor, *d.alternativas[:1]])
+                rotulo = txt("ou").join(aj.rotulo(campo, v) for v in [d.valor, *d.alternativas[:1]])
             t.create_text(x, px(262), anchor="n", justify="center", tags="dica", font=self.f_dica,
                           fill=TINTA if conhecida and campo not in c.previsao.ignoradas else FRACO,
                           text=self._encurtar(rotulo, px(passo - 8)))
@@ -311,8 +354,10 @@ class Painel:
                 self.tela.coords(p, self.px(34 + i * 18), self.px(self.y_icone + 4 - salto))
         if self.recado_ate and time.time() > self.recado_ate:
             self.recado_ate = 0.0
-            self._aviso(self.atual.aviso if self.atual else "")
+            self._aviso(frase_avisos(self.atual.avisos) if self.atual else "")
 
+        while not self.tarefas.empty():
+            self.tarefas.get_nowait()()
         ultimo = None
         while True:
             try:
@@ -320,8 +365,7 @@ class Painel:
             except queue.Empty:
                 break
             if c.recado:
-                self._aviso(c.recado, ("#e7e2f5", TINTA))
-                self.recado_ate = time.time() + 2.5
+                self.recado(c.recado[0], **c.recado[1])
             else:
                 ultimo = c
         if ultimo is not None:
@@ -341,21 +385,23 @@ class Painel:
         self._alinhar(8)
         t.itemconfig(self.titulo, text=titulo, fill=NEUTRO[1], font=self.f_medio)
         t.itemconfig(self.frase, text=ajuda, fill=NEUTRO[1])
-        t.itemconfig(self.carta, text="As dicas aparecem aqui", fill=FRACO)
+        t.itemconfig(self.carta, text=txt("dicas_aqui"), fill=FRACO)
         t.itemconfig(self.seq, text="")
         self._dicas()
         if not self.recado_ate:
             self._aviso("")
 
     def _status(self, status: str):
-        for trecho, titulo, ajuda in ESPERAS:
-            if trecho in status:
-                return self._espera(titulo, ajuda or status)
-        self._espera("Algo deu errado", status)
+        self.status = status
+        self._espera(txt(f"estado.{status}.titulo"), txt(f"estado.{status}.ajuda"))
+
+    def recado(self, chave: str, **valores):
+        self._aviso(txt(chave, **valores), ("#e7e2f5", TINTA))
+        self.recado_ate = time.time() + 3.5
 
     def _conselho(self, c):
         antes, self.atual = self.atual, c
-        if antes is not None and (antes.assinatura, antes.veredito, antes.aviso) == (c.assinatura, c.veredito, c.aviso):
+        if antes is not None and (antes.assinatura, antes.veredito, antes.avisos) == (c.assinatura, c.veredito, c.avisos):
             return                                  # mesma rodada relida: não pisca
         t, px, L = self.tela, self.px, c.leitura
         fundo, tinta = CORES[c.veredito]
@@ -365,20 +411,20 @@ class Painel:
 
         # 1) a resposta, já inteira (cor sem transição: é ela que se lê de canto de olho)
         self._mudar_cor(fundo)
-        t.itemconfig(self.titulo, text=PALAVRA[c.veredito], fill=tinta, font=self.f_grande)
+        t.itemconfig(self.titulo, text=txt(f"palavra.{c.veredito}"), fill=tinta, font=self.f_grande)
         t.itemconfig(self.frase, text=explicar(c), fill=tinta)
         t.itemconfig(self.icone, image=self.imagens[c.veredito], state="normal")
-        com_pct = c.veredito != "PULAR" and not c.certeza
+        com_pct = c.veredito == "PULAR"             # só o palpite tem chance; os outros dois são unânimes
         for item in (self.pct, self.barra):
             t.itemconfig(item, state="normal" if com_pct else "hidden")
         self._alinhar(0 if com_pct else 10)
-        t.itemconfig(self.pct, text=f"{c.confianca * 100:.0f}%", fill=tinta)
-        nome = L.nome or "Carta atual"
-        t.itemconfig(self.carta, text=f"{nome} tem {c.previsao.atual} de {NOME_STAT[L.stat]}", fill=TINTA)
-        t.itemconfig(self.seq, text=f"Sequência {L.sequencia}" if L.sequencia else "")
+        t.itemconfig(self.pct, text=f"{SETA[c.lado]} {c.confianca * 100:.0f}%", fill=tinta)
+        t.itemconfig(self.carta, fill=TINTA, text=txt("carta_atual", nome=L.nome or txt("carta_sem_nome"),
+                                                      valor=c.previsao.atual, stat=STATS[L.stat]))
+        t.itemconfig(self.seq, text=txt("sequencia", n=L.sequencia) if L.sequencia else "")
         self._dicas(c)
         if not self.recado_ate:
-            self._aviso(c.aviso)
+            self._aviso(frase_avisos(c.avisos))
 
         # 2) o movimento: a seta vem do lado oposto e a barra enche
         dx, dy = {"ACIMA": (0, 26), "ABAIXO": (0, -26), "PULAR": (-22, 0)}[c.veredito]
@@ -388,8 +434,102 @@ class Painel:
             self._tween("barra", 0.40, lambda p: self._barra(c.confianca * suave(p), tinta, fundo))
 
     # ------------------------------------------------------------------- ações
-    def salvar(self, _=None):
-        self.laco.pedir_print = True
+    def _em_fundo(self, tarefa, depois):
+        """Roda `tarefa` fora da janela e entrega (resultado, erro) para `depois`, já de volta nela."""
+        def rodar():
+            try:
+                r, erro = tarefa(), None
+            except Exception as e:
+                r, erro = None, e
+                log.warning("%s: %s", getattr(tarefa, "__name__", "tarefa"), e)
+            self.tarefas.put(lambda: depois(r, erro))
+        threading.Thread(target=rodar, daemon=True).start()
+
+    def abrir_cafe(self, _=None):
+        webbrowser.open(PROJETO["BMC_URL"])
+
+    def abrir_menu(self, _=None):
+        m = tk.Menu(self.raiz, tearoff=0, font=self.fonte(13))
+        idiomas, escolhido = tk.Menu(m, tearoff=0, font=self.fonte(13)), tk.StringVar(value=textos.idioma)
+        for codigo, nome in textos.IDIOMAS.items():
+            idiomas.add_radiobutton(label=nome, value=codigo, variable=escolhido, command=lambda c=codigo: self.mudar_idioma(c))
+        if self.programa:
+            m.add_command(label=txt("menu.atualizar", versao=self.programa["versao"]), command=self.atualizar_programa)
+        else:
+            m.add_command(label=txt("menu.procurar"), command=self.procurar_programa)
+        m.add_command(label=txt("menu.cartas"), command=self.atualizar_cartas)
+        m.add_separator()
+        m.add_command(label=txt("menu.bug"), command=lambda: webbrowser.open(rede.url_issue()))
+        if PROJETO["BUG_FORM_URL"]:
+            m.add_command(label=txt("menu.formulario"), command=lambda: webbrowser.open(rede.url_formulario()))
+        m.add_separator()
+        m.add_command(label=txt("menu.tutorial"), command=self.abrir_tutorial)
+        m.add_command(label=txt("menu.demo"), command=self.abrir_demo)
+        m.add_cascade(label=txt("menu.idioma"), menu=idiomas)
+        m.add_command(label=txt("cafe"), command=self.abrir_cafe)
+        m.add_separator()
+        m.add_command(label=txt("menu.versao", versao=VERSAO), state="disabled")
+        r = self.raiz
+        m.tk_popup(r.winfo_rootx() + self.px(LARG - 24), r.winfo_rooty() + self.px(ALT))
+
+    def mudar_idioma(self, codigo: str):
+        textos.usar(codigo)
+        gravar_preferencias(idioma=codigo)
+        self._textos_fixos()
+        atual, self.atual = self.atual, None
+        self._conselho(atual) if atual else self._status(self.status)
+        for janela in (self.tutorial, self.demo):
+            if janela:
+                janela.mostrar()
+
+    def procurar_programa(self, avisar: bool = True):
+        def pronto(novo, erro):
+            self.programa = novo or self.programa
+            self._textos_fixos()
+            if avisar or novo:
+                self.recado("recado.sem_internet" if erro else "recado.versao_nova" if novo else "recado.em_dia",
+                            versao=novo["versao"] if novo else VERSAO)
+        self._em_fundo(rede.programa_novo, pronto)
+
+    def atualizar_programa(self, _=None):
+        if not self.programa or self.baixando:
+            return
+        if not rede.atualiza_sozinho(self.programa):
+            webbrowser.open(rede.PAGINA_DOWNLOAD)
+            return
+        def pronto(_, erro):
+            self.baixando = False
+            if erro:                                # o download manual continua sendo uma saída
+                self.recado("recado.atualizacao_falhou")
+                webbrowser.open(rede.PAGINA_DOWNLOAD)
+            else:
+                self.sair()
+        self.baixando = True
+        self.recado("recado.baixando_versao", versao=self.programa["versao"])
+        self.recado_ate = float("inf")
+        self._em_fundo(lambda: rede.instalar_programa(self.programa), pronto)
+
+    def atualizar_cartas(self):
+        if self.laco.aj is None:
+            return
+        self.recado("recado.procurando_cartas")
+        self.laco.pedir_cartas = True
+
+    def abrir_tutorial(self):
+        from .tutorial import Tutorial
+        if self.tutorial:
+            self.tutorial.janela.lift()
+        else:
+            self.tutorial = Tutorial(self)
+
+    def abrir_demo(self):
+        from .demo import Demo
+        if self.laco.aj is None:
+            self.recado("recado.carregando")
+        elif self.demo:
+            self.demo.janela.lift()
+        else:
+            self.demo = Demo(self)
 
     def sair(self, _=None):
         self.laco.rodando = False

@@ -2,34 +2,34 @@
 
 Uso:  python -m hol.dados            (atualiza promoções e imagens; reaproveita a base grande)
       python -m hol.dados --tudo     (baixa de novo também a base grande, ~50 MB)
+      python -m hol.dados --empacotar PASTA   (depois de montar, gera cards.zip + cards.json)
 
+Só quem mantém o projeto roda isto (workflow "Cards"): o app dos usuários baixa o pacote pronto.
 Fonte: madfutdata.com (site de fãs) e os mesmos endereços públicos que ele consulta.
-Tudo fica salvo na pasta dados/ e o app funciona sem internet depois disso.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
-import ssl
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
+
+from .pastas import DADOS as PASTA
+from .rede import AGENTE as UA, contexto_ssl
 
 SITE = "https://madfutdata.com"
 FS = "https://firestore.googleapis.com/v1/projects/trivela-madfut/databases/(default)/documents"
 CDN = "https://mf-data.b-cdn.net/27"
 ANO = "27_"
-UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
-
-RAIZ = Path(__file__).resolve().parent.parent
-PASTA = RAIZ / "dados"
 CACHE = PASTA / "cache"
 ASSETS = PASTA / "assets"
 
@@ -42,18 +42,9 @@ _CONTEXTO = None
 
 
 def _contexto_ssl():
-    """Certificados do sistema + os do pacote certifi.
-    No Windows o Python só enxerga as raízes que o sistema já usou; sem o certifi alguns
-    servidores (o CDN das imagens) falham com CERTIFICATE_VERIFY_FAILED."""
     global _CONTEXTO
     if _CONTEXTO is None:
-        ctx = ssl.create_default_context()
-        try:
-            import certifi
-            ctx.load_verify_locations(cafile=certifi.where())
-        except Exception:
-            pass
-        _CONTEXTO = ctx
+        _CONTEXTO = contexto_ssl()
     return _CONTEXTO
 
 
@@ -329,7 +320,7 @@ def montar(forcar_realm: bool = False, com_imagens: bool = True) -> dict:
     else:
         print("4/4 Imagens: puladas (--sem-imagens)")
 
-    meta = {"gerado_em": datetime.now().isoformat(timespec="seconds"), "total": len(cartas),
+    meta = {"gerado_em": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "total": len(cartas),
             "fontes": {o: len(l) for o, l in fontes}}
     (PASTA / "cartas.json").write_text(
         json.dumps({"meta": meta, "colunas": COLUNAS, "cartas": cartas}, ensure_ascii=False, separators=(",", ":")),
@@ -342,12 +333,33 @@ def montar(forcar_realm: bool = False, com_imagens: bool = True) -> dict:
     return meta
 
 
+def empacotar(destino: Path, base: Path = PASTA):
+    """cards.zip + cards.json para a Release "cards". Recusa uma base incompleta: ela iria para todo mundo."""
+    bruto = json.loads((base / "cartas.json").read_text(encoding="utf-8"))
+    nomes = json.loads((base / "nomes.json").read_text(encoding="utf-8"))
+    imagens = sorted((base / "assets").rglob("*.png"))
+    if len(bruto["cartas"]) < 20000 or len(imagens) < 900 or not all(nomes.values()):
+        raise SystemExit(f"base incompleta: {len(bruto['cartas'])} cartas, {len(imagens)} imagens")
+    destino.mkdir(parents=True, exist_ok=True)
+    pacote = destino / "cards.zip"
+    with zipfile.ZipFile(pacote, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for arq in [base / "cartas.json", base / "nomes.json", *imagens]:
+            z.write(arq, arq.relative_to(base).as_posix())
+    info = {"versao": bruto["meta"]["gerado_em"], "cartas": len(bruto["cartas"]),
+            "sha256": hashlib.sha256(pacote.read_bytes()).hexdigest()}
+    (destino / "cards.json").write_text(json.dumps(info), encoding="utf-8")
+    print(f"pacote: {info['cartas']} cartas, {len(imagens)} imagens, {pacote.stat().st_size / 1e6:.1f} MB")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Baixa/atualiza a base de cartas do MADFUT 27.")
     ap.add_argument("--tudo", action="store_true", help="baixa de novo a base grande (realm27.json)")
     ap.add_argument("--sem-imagens", action="store_true", help="não baixa escudos/bandeiras")
+    ap.add_argument("--empacotar", metavar="PASTA", help="gera cards.zip e cards.json nessa pasta")
     a = ap.parse_args(argv)
     montar(forcar_realm=a.tudo, com_imagens=not a.sem_imagens)
+    if a.empacotar:
+        empacotar(Path(a.empacotar))
 
 
 if __name__ == "__main__":

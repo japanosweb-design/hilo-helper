@@ -7,7 +7,7 @@ where py >nul 2>nul
 if %errorlevel%==0 (set "PY=py -3") else (set "PY=python")
 %PY% --version >nul 2>nul
 if errorlevel 1 (
-  echo Python nao encontrado. Instale o Python 3.10 ou mais novo ^(python.org ou "scoop install python"^) e rode de novo.
+  echo Python nao encontrado. Instale o Python 3.14 ^(python.org ou "scoop install python"^) e rode de novo.
   pause
   exit /b 1
 )
