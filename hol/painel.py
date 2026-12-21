@@ -31,6 +31,7 @@ FOLHA, TINTA, FRACO = "#ffffff", "#231942", "#6a6385"
 DISCO, DISCO_CLARO, DISCO_VAZIO = "#231942", "#cdc2ee", "#efecf8"
 AVISO_FUNDO, AVISO_TINTA = "#fff1cc", "#6b4700"
 RODAPE, LINK = "#f4f1fb", "#5b3fc0"
+CAFE, CAFE_TINTA = "#ffdd00", "#0d0c22"              # cores do Buy Me a Coffee
 NEUTRO = ("#e7e2f5", TINTA)
 CORES = {"ACIMA": ("#0b8a4b", "#ffffff"), "ABAIXO": ("#2459d6", "#ffffff"), "PULAR": ("#ffc23c", "#3a2600")}
 STATS = {"ovr": "Rating", "pac": "PAC", "sho": "SHO", "pas": "PAS", "dri": "DRI", "def": "DEF", "phy": "PHY"}   # como o jogo escreve
@@ -188,12 +189,9 @@ class Painel:
         self.rodape = t.create_text(px(24), px((Y_AVISO + Y_RODAPE) / 2), anchor="w", font=self.fonte(12), width=px(LARG - 48))
         meio, f = px((Y_RODAPE + ALT) / 2), self.fonte(12, "Segoe UI Semibold")
         t.create_rectangle(0, px(Y_RODAPE), px(LARG), px(ALT), width=0, fill=RODAPE)
-        t.create_image(px(24), meio, anchor="w", tags="cafe", image=self._imagem("cafe", 16, 16, lambda d, e: (
-            d.arc((9 * e, 5 * e, 15 * e, 11 * e), 270, 90, fill=LINK, width=round(1.6 * e)),
-            d.rounded_rectangle((1 * e, 4 * e, 12 * e, 13 * e), 3 * e, fill=LINK),
-            d.rectangle((1 * e, 4 * e, 12 * e, 8 * e), fill=LINK),
-            d.rectangle((0, 14 * e, 13 * e, 15.4 * e), fill=LINK))))
-        self.cafe = t.create_text(px(46), meio, anchor="w", font=f, fill=LINK, tags="cafe")
+        self.f_cafe = f
+        self.chip = t.create_image(px(16), meio, anchor="w", tags="cafe")
+        self.cafe = t.create_text(px(42), meio, anchor="w", font=f, fill=CAFE_TINTA, tags="cafe")
         self.novidade = t.create_text(px(LARG / 2 + 20), meio, font=f, fill=CORES["ACIMA"][0], tags="novidade")
         self.menu = t.create_text(px(LARG - 24), meio, anchor="e", font=f, fill=LINK, tags="menu")
         for tag, acao in (("cafe", self.abrir_cafe), ("novidade", self.atualizar_programa), ("menu", self.abrir_menu)):
@@ -203,8 +201,20 @@ class Painel:
         self._textos_fixos()
         self._aviso("")
 
+    def _chip(self, larg: float) -> ImageTk.PhotoImage:
+        """O selo amarelo do Buy Me a Coffee, na largura do texto do idioma: copo de tampa à esquerda."""
+        def pintar(d, e):
+            def p(*pontos):
+                d.polygon([(x * e, y * e) for x, y in pontos], fill=CAFE_TINTA)
+            d.rounded_rectangle((0, 0, larg * e - 1, 22 * e - 1), 5 * e, fill=CAFE)
+            p((11, 4), (18, 4), (18.7, 5.6), (10.3, 5.6))
+            d.rounded_rectangle(tuple(v * e for v in (9, 5.4, 20, 7.6)), 0.8 * e, fill=CAFE_TINTA)
+            p((10.2, 8.6), (18.8, 8.6), (17.4, 18), (11.6, 18))
+        return self._imagem("cafe", larg, 22, pintar)
+
     def _textos_fixos(self):
         self.tela.itemconfig(self.cafe, text=txt("cafe"))
+        self.tela.itemconfig(self.chip, image=self._chip(self.f_cafe.measure(txt("cafe")) / self.esc + 36))
         self.tela.itemconfig(self.menu, text="\u2261 " + txt("menu"))
         self.tela.itemconfig(self.novidade, text=txt("novidade") if self.programa else "")
 

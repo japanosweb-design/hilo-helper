@@ -77,6 +77,12 @@ h1 { font-size: clamp(2.6rem, 6.2vw, 4.9rem); font-weight: 900; font-stretch: 12
 #proxima:hover { background: var(--lilas); }
 #proxima:focus-visible { outline-offset: -4px; }
 
+/* selo do Buy Me a Coffee: amarelo e logo da marca, em qualquer fundo */
+.botao.cafe, .palco .botao.cafe { display: inline-flex; align-items: center; gap: .55rem; background: #ffdd00; border-color: #ffdd00; color: #0d0c22; }
+.palco[data-veredito="PULAR"] .botao.cafe { border-color: #0d0c22; }
+.botao.cafe::before { content: ""; width: 1.35em; height: 1.35em; background: url(cafe.svg) center / contain no-repeat; }
+.botao.cafe:hover, .palco .botao.cafe:hover { background: #fff; border-color: #0d0c22; color: #0d0c22; }
+
 /* -------------------------------------------------------------------- seções */
 section { padding-block: 5rem; }
 .abre { max-width: 42rem; margin-top: 1rem; }
@@ -114,9 +120,9 @@ details p { margin-top: .5rem; }
 .bug { display: grid; gap: .8rem; margin-top: 3rem; }
 .bug p { max-width: 42rem; }
 
-.apoio { display: flex; align-items: center; justify-content: space-between; gap: 2rem; background: var(--fundo); color: var(--sobre); padding-block: 3.6rem; }
+.apoio { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding-block: 3.6rem; }
 .apoio p { max-width: 36rem; margin-top: .7rem; }
-.apoio .botao { flex: none; padding: 1.1rem 1.9rem; border-color: var(--sobre); background: var(--sobre); font-size: 1.25rem; }
+.apoio .botao { flex: none; padding: 1rem 1.7rem; font-size: 1.25rem; }
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 3rem; padding-block: 2.4rem; background: var(--tinta); color: #fff; font-size: 1rem; }
 footer p:first-child { max-width: 44rem; }
 footer a { color: #fff; }

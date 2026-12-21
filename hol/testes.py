@@ -51,6 +51,8 @@ def testar_site():
     citadas = set(re.findall(r'data-t="([\w.]+)"', (pasta / "index.html").read_text(encoding="utf-8")))
     assert citadas <= tabelas["en"].keys(), citadas - tabelas["en"].keys()
     assert f'({PROJETO["BMC_URL"]})' in (RECURSOS / "README.md").read_text(encoding="utf-8"), "README com outro link de café"
+    usuario = PROJETO["BMC_URL"].rstrip("/").rsplit("/", 1)[-1]
+    assert f"buy_me_a_coffee: {usuario}\n" in (RECURSOS / ".github" / "FUNDING.yml").read_text(encoding="utf-8"), "FUNDING.yml com outro usuário"
 
 
 def testar_rede():
