@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en" class="carregando">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- título e descrição em inglês para quem não roda JavaScript (prévias de link); app.js troca pelo idioma -->
+<title>HiLo Helper: Higher or Lower, answered at a glance</title>
+<meta name="description" content="Free Windows app that reads your mirrored phone and tells you whether the next card is likely higher or lower. Unofficial helper for MADFUT 27.">
+<meta property="og:title" content="HiLo Helper">
+<meta property="og:description" content="Higher or Lower, answered at a glance. Free app for Windows.">
+<meta name="theme-color" content="#0b8a4b">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="preload" href="fontes/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<a class="pular" href="#conteudo" data-t="pular"></a>
+
+<div class="palco" data-veredito="ACIMA">
+  <header>
+    <a class="marca" href="./"><img src="icone.svg" alt="" width="32" height="32">HiLo Helper</a>
+    <nav>
+      <a href="#instalar" data-t="nav.instalar"></a>
+      <a href="#usar" data-t="nav.usar"></a>
+      <a href="#ajuda" data-t="nav.ajuda"></a>
+    </nav>
+    <label class="idioma"><span class="so-leitor" data-t="idioma"></span>
+      <select id="idioma"><option value="en">English</option><option value="pt">Português</option><option value="es">Español</option></select>
+    </label>
+  </header>
+
+  <main id="conteudo" class="abertura">
+    <div class="chamada">
+      <h1 data-t="titulo"></h1>
+      <p data-t="subtitulo"></p>
+      <p class="acoes">
+        <a class="botao" data-link="baixar" data-t="baixar.windows"></a>
+        <a class="botao vazado" data-link="cafe" data-t="cafe"></a>
+      </p>
+      <p class="miudo" data-t="baixar.detalhe"></p>
+    </div>
+
+    <div class="rodada">
+      <div class="telefone" aria-hidden="true">
+        <div class="carta">
+          <div class="cabeca"><b id="r-ovr"></b><span id="r-pos"></span></div>
+          <svg class="vulto" viewBox="0 0 100 100"><circle cx="50" cy="30" r="20"/><path d="M10 100a40 44 0 0 1 80 0z"/></svg>
+          <strong id="r-nome"></strong>
+          <dl id="r-stats"></dl>
+        </div>
+        <div class="dicas" id="r-dicas"></div>
+        <p id="r-pergunta"></p>
+        <div class="teclas"><span>LOWER</span><span>HIGHER</span></div>
+      </div>
+      <div class="janelinha" aria-live="polite">
+        <div class="resposta">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><path id="r-seta" d=""/></svg>
+          <div><strong id="r-palavra"></strong><span id="r-frase"></span></div>
+          <b id="r-pct"></b>
+        </div>
+        <button type="button" id="proxima" data-t="demo.proxima"></button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<section id="instalar">
+  <h2 data-t="instalar.titulo"></h2>
+  <p class="abre" data-t="instalar.texto"></p>
+  <ul class="sistemas">
+    <li><strong>Windows 10, 11</strong><a class="botao" data-link="baixar" data-t="baixar.botao"></a></li>
+    <li><strong>macOS</strong><span data-t="baixar.mac"></span></li>
+  </ul>
+  <ol class="passos">
+    <li><h3 data-t="instalar.1.titulo"></h3><p data-t="instalar.1.texto"></p></li>
+    <li>
+      <h3 data-t="instalar.2.titulo"></h3><p data-t="instalar.2.texto"></p>
+      <div class="avisos" aria-hidden="true">
+        <div class="aviso-windows"><b data-t="aviso.titulo"></b><span data-t="aviso.texto"></span><u class="alvo" data-t="aviso.mais"></u><i data-t="aviso.nao"></i></div>
+        <div class="aviso-windows"><b data-t="aviso.titulo"></b><span data-t="aviso.app"></span><div><i class="alvo" data-t="aviso.sim"></i><i data-t="aviso.nao"></i></div></div>
+      </div>
+      <p data-t="instalar.2.porque"></p>
+      <details><summary data-t="sac.titulo"></summary><p data-t="sac.texto"></p></details>
+    </li>
+    <li><h3 data-t="instalar.3.titulo"></h3><p data-t="instalar.3.texto"></p></li>
+  </ol>
+</section>
+
+<section id="usar" class="lilas">
+  <h2 data-t="usar.titulo"></h2>
+  <p class="abre" data-t="usar.texto"></p>
+  <div class="celulares">
+    <div>
+      <h3>iPhone</h3>
+      <ol>
+        <li><span data-t="iphone.1"></span> <a href="https://apps.microsoft.com/detail/9PNB5DCZS125">AirMirror Pro</a></li>
+        <li data-t="iphone.2"></li>
+        <li data-t="iphone.3"></li>
+        <li data-t="iphone.4"></li>
+      </ol>
+    </div>
+    <div>
+      <h3>Android</h3>
+      <p class="miudo" data-t="android.nota"></p>
+      <ol>
+        <li><span data-t="android.1"></span> <a href="https://github.com/Genymobile/scrcpy/blob/master/doc/windows.md">scrcpy</a></li>
+        <li data-t="android.2"></li>
+        <li data-t="android.3"></li>
+        <li data-t="android.4"></li>
+      </ol>
+    </div>
+  </div>
+  <h3 class="depois" data-t="jogar.titulo"></h3>
+  <p data-t="jogar.texto"></p>
+  <ul class="cores">
+    <li data-veredito="ACIMA"><strong data-t="palavra.ACIMA"></strong><span data-t="cor.ACIMA"></span></li>
+    <li data-veredito="ABAIXO"><strong data-t="palavra.ABAIXO"></strong><span data-t="cor.ABAIXO"></span></li>
+    <li data-veredito="PULAR"><strong data-t="palavra.PULAR"></strong><span data-t="cor.PULAR"></span></li>
+  </ul>
+</section>
+
+<section id="ajuda">
+  <h2 data-t="ajuda.titulo"></h2>
+  <div class="perguntas">
+    <details><summary data-t="faq.toca"></summary><p data-t="faq.toca.r"></p></details>
+    <details><summary data-t="faq.regras"></summary><p data-t="faq.regras.r"></p></details>
+    <details><summary data-t="faq.dados"></summary><p data-t="faq.dados.r"></p></details>
+    <details><summary data-t="faq.janela"></summary><p data-t="faq.janela.r"></p></details>
+    <details><summary data-t="faq.atualizar"></summary><p data-t="faq.atualizar.r"></p></details>
+    <details><summary data-t="faq.remover"></summary><p data-t="faq.remover.r"></p></details>
+  </div>
+  <div class="bug">
+    <h3 data-t="bug.titulo"></h3>
+    <p data-t="bug.texto"></p>
+    <p class="acoes"><a class="botao" data-link="bug" data-t="bug.github"></a><a class="botao vazado" data-link="formulario" data-t="bug.formulario" hidden></a></p>
+  </div>
+</section>
+
+<section class="apoio" data-veredito="PULAR">
+  <div>
+    <h2 data-t="apoio.titulo"></h2>
+    <p data-t="apoio.texto"></p>
+  </div>
+  <a class="botao" data-link="cafe" data-t="cafe"></a>
+</section>
+
+<footer>
+  <p data-t="rodape.aviso"></p>
+  <p><a data-link="codigo" data-t="rodape.codigo"></a></p>
+</footer>
+<noscript><style>.carregando body{visibility:visible}</style><p>HiLo Helper: <a href="https://github.com/nuccig/hilo-helper/releases/latest">download / baixar / descargar</a></p></noscript>
+</body>
+</html>

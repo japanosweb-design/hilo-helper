@@ -43,6 +43,15 @@ def testar_textos():
         assert chave in en or chave in prefixos, chave
 
 
+def testar_site():
+    pasta = RECURSOS / "site"
+    tabelas = {i: json.loads((pasta / "idiomas" / f"{i}.json").read_text(encoding="utf-8")) for i in textos.IDIOMAS}
+    for idioma, tabela in tabelas.items():
+        assert tabela.keys() == tabelas["en"].keys(), (idioma, tabela.keys() ^ tabelas["en"].keys())
+    citadas = set(re.findall(r'data-t="([\w.]+)"', (pasta / "index.html").read_text(encoding="utf-8")))
+    assert citadas <= tabelas["en"].keys(), citadas - tabelas["en"].keys()
+
+
 def testar_rede():
     assert rede.numeros("v1.10.0") > rede.numeros("1.9.3")
     antes = textos.idioma
@@ -134,6 +143,7 @@ def testar_leitura():
 
 def main() -> int:
     testar_textos()
+    testar_site()
     testar_rede()
     if (DADOS / "cartas.json").exists() or "--completo" in sys.argv:
         testar_leitura()
