@@ -1,0 +1,32 @@
+# Botão "Run workflow": monta a base de cartas e troca os arquivos da Release "cards".
+# Os apps instalados percebem ao abrir e baixam sozinhos.
+name: Cards
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: cards
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Reuse images from the last package
+        run: gh release download cards --pattern cards.zip && unzip -q cards.zip -d dados || echo "First package"
+      - run: python -m hol.dados --tudo --empacotar pacote
+      - name: Publish
+        run: |
+          gh release view cards > /dev/null 2>&1 || gh release create cards --prerelease --title "Cards data" \
+            --notes "Card data used by the app. Not a version of the app: get it at the latest release."
+          # cards.json por último: até ele chegar, os apps continuam vendo o pacote anterior
+          gh release upload cards pacote/cards.zip --clobber
+          gh release upload cards pacote/cards.json --clobber

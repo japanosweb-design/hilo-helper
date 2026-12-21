@@ -338,7 +338,7 @@ def empacotar(destino: Path, base: Path = PASTA):
     bruto = json.loads((base / "cartas.json").read_text(encoding="utf-8"))
     nomes = json.loads((base / "nomes.json").read_text(encoding="utf-8"))
     imagens = sorted((base / "assets").rglob("*.png"))
-    if len(bruto["cartas"]) < 15000 or len(imagens) < 850 or not all(nomes.values()):
+    if len(bruto["cartas"]) < 20000 or len(imagens) < 900 or not all(nomes.values()):
         raise SystemExit(f"base incompleta: {len(bruto['cartas'])} cartas, {len(imagens)} imagens")
     destino.mkdir(parents=True, exist_ok=True)
     pacote = destino / "cards.zip"

@@ -4,6 +4,7 @@ Só leitura de endereços públicos do GitHub: não há token nem credencial aqu
 """
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import io
 import json
@@ -78,7 +79,8 @@ def instalar_programa(novo: dict):
     _conferir(dados, novo["sha256"])
     exe = Path(tempfile.mkdtemp(prefix="hilo-")) / INSTALADOR
     exe.write_bytes(dados)
-    # sem isto o app reaberto pelo instalador herdaria as variáveis internas do PyInstaller desta versão
+    # sem estas duas linhas o instalador e o app que ele reabre herdariam o ambiente e as DLLs desta versão
+    ctypes.windll.kernel32.SetDllDirectoryW(None)
     subprocess.Popen([str(exe), "/SILENT", "/NORESTART"], env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
 
 
