@@ -49,7 +49,7 @@ function ligarLinks(p) {
   const formulario = p.BUG_FORM_URL.replace("{version}", "").replace("{os}", "").replace("{language}", encodeURIComponent(idioma));
   const links = {
     baixar: `${repo}/releases/latest/download/HiLo-Helper-Setup.exe`,
-    cafe: p.BMC_URL, codigo: repo, formulario,
+    cafe: p.BMC_URL, codigo: repo, formulario, mudancas: `${repo}/blob/main/CHANGELOG.md`,
     bug: `${repo}/issues/new?template=bug_${idioma}.yml&title=${encodeURIComponent("[Bug] ")}`,
   };
   for (const a of document.querySelectorAll("[data-link]")) {

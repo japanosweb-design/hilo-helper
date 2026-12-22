@@ -50,6 +50,7 @@ Keep the phone window open. Other windows can cover it, but don't minimize it.
 
 ## Help and support
 
+- What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 - Something went wrong? [Send your bug](https://github.com/nuccig/hilo-helper/issues/new/choose), or use Menu → Send your
   bug in the app, which fills in your version and system.
 - Did it help you? A coffee pays for the time spent keeping the cards up to date.
@@ -110,7 +111,7 @@ It takes about a minute. The source site sometimes ignores GitHub's servers: if 
 
 ### New version
 
-1. Change `VERSAO` in `hol/__init__.py` and merge it.
+1. Change `VERSAO` in `hol/__init__.py`, add the version to `CHANGELOG.md` and to the site (`novidades` in `site/`), and merge it.
 2. `git tag v1.0.1 && git push <remote> v1.0.1` (the tag must match `VERSAO`).
 3. The Build workflow tests, builds the installer and creates a **draft** release. Review it and click Publish.
 

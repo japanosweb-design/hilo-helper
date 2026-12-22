@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 import cv2
 import numpy as np
 
-from . import rede, textos
+from . import VERSAO, rede, textos
 from .app import Ajudante, Conselho, Firme, carregar_config
 from .pastas import DADOS, PROJETO, RECURSOS
 from .visao import LADO_MINI, Dica, Leitura
@@ -53,6 +53,11 @@ def testar_site():
     assert f'({PROJETO["BMC_URL"]})' in (RECURSOS / "README.md").read_text(encoding="utf-8"), "README com outro link de café"
     usuario = PROJETO["BMC_URL"].rstrip("/").rsplit("/", 1)[-1]
     assert f"buy_me_a_coffee: {usuario}\n" in (RECURSOS / ".github" / "FUNDING.yml").read_text(encoding="utf-8"), "FUNDING.yml com outro usuário"
+
+
+def testar_novidades():
+    assert f"## {VERSAO} (" in (RECURSOS / "CHANGELOG.md").read_text(encoding="utf-8"), "CHANGELOG.md sem a versão atual"
+    assert f"<h3>{VERSAO} " in (RECURSOS / "site" / "index.html").read_text(encoding="utf-8"), "site sem as novidades da versão atual"
 
 
 def testar_rede():
@@ -255,6 +260,7 @@ def testar_leitura():
 def main() -> int:
     testar_textos()
     testar_site()
+    testar_novidades()
     testar_rede()
     testar_firme()
     if (DADOS / "cartas.json").exists() or "--completo" in sys.argv:
