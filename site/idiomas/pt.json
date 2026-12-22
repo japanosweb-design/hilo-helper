@@ -78,6 +78,11 @@
   "bug.formulario": "Relatar sem ter conta",
 
   "novidades.titulo": "Novidades",
+  "novidades.110.travou": "Corrige rodadas em que o app travava em \"Revelando\" e não respondia.",
+  "novidades.110.pulos": "Conta seus pulos: manda usar quando você tem e mostra o melhor palpite quando não tem.",
+  "novidades.110.resumo": "Mostra um resumo no fim da run: sequência, pontos, recorde, a carta que encerrou e a chance dela. Run boa tem comemoração.",
+  "novidades.110.estatisticas": "Página nova no menu com suas estatísticas: runs, total de pontos, médias e últimas runs. Elas ficam no seu PC.",
+  "novidades.110.pesos": "Porcentagens ajustadas com 955 rodadas reais.",
   "novidades.102.ouro": "Diferencia carta ouro de bronze, em vez de mostrar as duas.",
   "novidades.102.circulos": "Não mostra mais dicas \"Não reconheci\" que não existiam no jogo.",
   "novidades.102.franca": "A França aparece só com o nome dela. A Nova Caledônia tem a mesma bandeira e continua na conta.",
