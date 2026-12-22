@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 import cv2
 import numpy as np
 
-from . import rede, textos
+from . import VERSAO, rede, textos
 from .app import Ajudante, Conselho, Firme, carregar_config
 from .pastas import DADOS, PROJETO, RECURSOS
 from .visao import LADO_MINI, Dica, Leitura
@@ -55,6 +55,11 @@ def testar_site():
     assert f"buy_me_a_coffee: {usuario}\n" in (RECURSOS / ".github" / "FUNDING.yml").read_text(encoding="utf-8"), "FUNDING.yml com outro usuário"
 
 
+def testar_novidades():
+    assert f"## {VERSAO} (" in (RECURSOS / "CHANGELOG.md").read_text(encoding="utf-8"), "CHANGELOG.md sem a versão atual"
+    assert f"<h3>{VERSAO} " in (RECURSOS / "site" / "index.html").read_text(encoding="utf-8"), "site sem as novidades da versão atual"
+
+
 def testar_rede():
     assert rede.numeros("v1.10.0") > rede.numeros("1.9.3")
     antes = textos.idioma
@@ -64,6 +69,23 @@ def testar_rede():
         modelo = (RECURSOS / ".github" / "ISSUE_TEMPLATE" / q["template"][0]).read_text(encoding="utf-8")
         for campo in q.keys() - {"template", "title"}:
             assert f"id: {campo}\n" in modelo, (idioma, campo)
+
+    # dicas não reconhecidas no link: as 3 últimas, sem repetir; sem nenhuma, só o modelo
+    detalhes = lambda: parse_qs(urlsplit(rede.url_issue()).query, keep_blank_values=True)["details"][0]
+    guardadas, rede.desconhecidas = rede.desconhecidas, ()
+    for idioma in textos.IDIOMAS:
+        textos.usar(idioma)
+        rede.desconhecidas = ()
+        assert detalhes() == textos.t("bug.modelo")
+        for campo, valor, nome, nota in (("nacao", 7, "Belgium", 0.4), ("clube", 7, "Everton", 0.41), ("clube", 327, "Beşiktaş", 0.3),
+                                         ("clube", 7, "Everton", 0.4987), ("tipo", "rare_gold", "Gold", 0.2)):
+            rede.anotar_desconhecida(campo, valor, nome, nota, 0.5)
+        linhas = [li for li in detalhes().splitlines() if li.startswith("- ")]
+        clube, tipo = textos.t("campo.clube"), textos.t("campo.tipo")
+        assert linhas == [f"- {clube}: Beşiktaş (327), 0.300 / 0.500", f"- {clube}: Everton (7), 0.499 / 0.500",
+                          f"- {tipo}: Gold (rare_gold), 0.200 / 0.500"], linhas
+        assert detalhes().startswith(textos.t("bug.modelo").rstrip("\n")) and len(rede.url_issue()) < 1500, len(rede.url_issue())
+    rede.desconhecidas = guardadas
     textos.usar(antes)
 
     def pacote(versao, cartas="[[1]]"):
@@ -136,9 +158,46 @@ def testar_firme():
     assert r is c
 
 
+def testar_dicas(leitor):
+    """Círculos recortados de prints do jogo (testes/dicas/<campo>-<valor>-<n>.png), lidos como no uso real."""
+    banco, falhas = leitor.banco, []
+
+    def ler(rec):
+        leitor._memo.clear()
+        h, w = rec.shape[:2]
+        return leitor._ler_dica(rec, (w / 2, h / 2, max(h, w) / 2), [])
+
+    arquivos = sorted((RECURSOS / "testes" / "dicas").glob("*.png"))
+    assert arquivos, "faltam os recortes de testes/dicas"
+    for arq in arquivos:
+        campo, valor, _ = arq.stem.split("-")
+        rec, certo = cv2.imread(str(arq)), (campo, int(valor) if valor.isdigit() else valor)
+        d = ler(rec)
+        if (d.campo, d.valor) != certo or d.conf < leitor.nota_minima or campo == "clube" and d.alternativas:
+            falhas.append(f"{arq.name}: leu {d.campo} {d.valor} {d.alternativas}, nota {d.conf:.3f}, 2º {d.segundo}")
+        if campo != "clube":                             # bandeiras e cartas parecidas passam do corte por natureza
+            continue
+        fora = {i: banco.rgba[i] for i, item in enumerate(banco.itens) if item == certo}
+        assert fora, (arq.name, "clube que não está na base")
+        for i in fora:
+            banco.rgba[i] = []                           # sem modelo, a nota é -1
+        d = ler(rec)
+        if d.campo != "desconhecida":
+            falhas.append(f"{arq.name}: sem o clube na base, aceitou {d.campo} {d.valor}, nota {d.conf:.3f}")
+        for i, modelos in fora.items():
+            banco.rgba[i] = modelos
+    leitor._memo.clear()
+    todas = [n[:2] for n in banco.identificar(cv2.imread(str(arquivos[0])), pre=len(banco))]
+    assert len(todas) == len(set(todas)), "duas referências do mesmo clube viraram dois candidatos"
+    assert not falhas, "dicas lidas errado:\n" + "\n".join(falhas)
+
+
 def testar_leitura():
     aj = Ajudante(carregar_config(RECURSOS / "config.json"))
+    aj.recarregar()                                      # as referências que vêm com o app sobrevivem à troca de cartas
     banco, M = aj.leitor.banco, aj.motor
+    assert banco.itens.count(("clube", 115841)) == 2, "Lazio: falta o escudo real ou o genérico"
+    testar_dicas(aj.leitor)
 
     # As rodadas da demo, lidas pelo leitor de verdade.
     from .demo import desenhar, rodadas
@@ -201,6 +260,7 @@ def testar_leitura():
 def main() -> int:
     testar_textos()
     testar_site()
+    testar_novidades()
     testar_rede()
     testar_firme()
     if (DADOS / "cartas.json").exists() or "--completo" in sys.argv:

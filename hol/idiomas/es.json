@@ -87,6 +87,7 @@
   "recado.baixando_versao": "Descargando la versión {versao}. La app se reiniciará.",
   "recado.atualizacao_falhou": "La actualización falló. Abriendo la página de descarga.",
   "bug.modelo": "Qué pasó:\n\n\nQué esperaba:\n\n\nCómo hacer que pase otra vez:\n1. \n2. \n",
+  "bug.dicas": "Pistas que la app no reconoció (mejor candidato, nota / corte):",
   "tutorial.janela": "Guía de configuración",
   "tutorial.voltar": "Atrás",
   "tutorial.avancar": "Siguiente",

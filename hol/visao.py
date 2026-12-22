@@ -22,12 +22,14 @@ PERGUNTA = {"RATING": "ovr", "OVERALL": "ovr", "OVR": "ovr", "GERAL": "ovr", "NO
             "PAC": "pac", "SHO": "sho", "PAS": "pas", "DRI": "dri", "DEF": "def", "PHY": "phy",
             "PACE": "pac", "SHOOTING": "sho", "PASSING": "pas", "DRIBBLING": "dri",
             "DEFENDING": "def", "DEFENSE": "def", "PHYSICAL": "phy", "PHYSICALITY": "phy"}
+# Escudos que a base traz diferentes do jogo, recortados de prints. Vêm com o app: trocar o pacote de cartas não os apaga.
+REFERENCIAS = Path(__file__).parent / "referencias"
 PASTAS = {"tipos": "tipo", "clubes": "clube", "ligas": "liga", "nacoes": "nacao"}
 
 LADO = 96                                   # tamanho canônico do recorte de uma dica
 LADO_MINI = 32                              # tamanho da miniatura usada na triagem
 ESCALAS_MINI = (0.50, 0.64, 0.78, 0.92)
-ESCALAS = (0.46, 0.54, 0.62, 0.70, 0.78, 0.86, 0.94)
+ESCALAS = (0.46, 0.54, 0.62, 0.66, 0.70, 0.78, 0.86, 0.94)     # 0,66: o tamanho em que o jogo desenha os escudos
 MARGEM_DUVIDA = 0.05                        # diferença de nota abaixo da qual dois modelos contam como empate
 PESO_SOBRA = 0.35                           # desconto pela fração do desenho que o modelo não cobre
 PESO_COR = 0.004                            # desconto por unidade de diferença média de cor (0-255)
@@ -93,7 +95,7 @@ class BancoDicas:
         grupos = {}              # miniaturas empilhadas por tamanho, para a triagem em bloco
         pasta = Path(pasta)
         for sub, campo in PASTAS.items():
-            for arq in sorted((pasta / sub).glob("*.png")):
+            for arq in [*sorted((pasta / sub).glob("*.png")), *sorted((REFERENCIAS / sub).glob("*.png"))]:
                 img = cv2.imread(str(arq), cv2.IMREAD_UNCHANGED)
                 if img is None:
                     continue
@@ -210,7 +212,8 @@ class BancoDicas:
         finas = self._pool.map(lambda i: self._nota(limpo, self.rgba[i], fundo, frente), ordem)
         notas = [(*self.itens[i], n) for i, n in zip(ordem, finas)]
         notas.sort(key=lambda t: -t[2])
-        return notas
+        vistos = set()                                  # duas referências do mesmo clube contam uma vez, com a melhor nota
+        return [n for n in notas if not (n[:2] in vistos or vistos.add(n[:2]))]
 
 
 # ------------------------------------------------------------------ leitor

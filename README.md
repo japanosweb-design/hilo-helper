@@ -10,14 +10,14 @@ three clues against more than 21,000 cards and shows a color: green for higher, 
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/nuccig)
 
 Free, no ads, no account. Windows 10 or 11, 64-bit, about 90 MB.
-[Illustrated instructions](https://nuccig.github.io/hilo-helper/) in English, Português and Español.
+[Illustrated instructions](https://nuccig.github.io/hilo-helper/) in English, Português, Español and Deutsch.
 
 ## What it does
 
 - Says Higher or Lower only when every possible card is on that side.
 - When the cards are split, tells you to skip and gives you the best guess with its percentage.
 - Waits for all the clues before answering, usually about a second, so the answer doesn't change on you.
-- Works in English, Portuguese and Spanish.
+- Works in English, Portuguese, Spanish and German.
 - Downloads new cards by itself and updates in one click.
 - Only looks at the picture of your phone on the PC. You make every tap: it doesn't touch the game or your phone.
 
@@ -50,6 +50,7 @@ Keep the phone window open. Other windows can cover it, but don't minimize it.
 
 ## Help and support
 
+- What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 - Something went wrong? [Send your bug](https://github.com/nuccig/hilo-helper/issues/new/choose), or use Menu → Send your
   bug in the app, which fills in your version and system.
 - Did it help you? A coffee pays for the time spent keeping the cards up to date.
@@ -85,8 +86,10 @@ atualizar_dados.bat          downloads new promos (--tudo: everything)
 |---|---|
 | `projeto.json` | repository, site, Buy Me a Coffee and bug form links |
 | `hol/idiomas/`, `site/idiomas/` | every text of the app and of the site, one file per language |
+| `hol/referencias/` | crests the card data gets wrong, cropped from the game. They ship with the app |
 | `hol/` | the app: `visao` reads the screen, `motor` does the math, `painel` draws the window, `rede` updates |
 | `empacotar/` | PyInstaller and Inno Setup files |
+| `testes/dicas/` | clue circles cropped from real rounds, used by `hol.testes` (never full screenshots) |
 | `site/` | the landing page, plain HTML, CSS and JS |
 
 The installed app keeps cards, settings and a text log in `%LOCALAPPDATA%\HiLo Helper`. It saves no screenshots.
@@ -108,7 +111,7 @@ It takes about a minute. The source site sometimes ignores GitHub's servers: if 
 
 ### New version
 
-1. Change `VERSAO` in `hol/__init__.py` and merge it.
+1. Change `VERSAO` in `hol/__init__.py`, add the version to `CHANGELOG.md` and to the site (`novidades` in `site/`), and merge it.
 2. `git tag v1.0.1 && git push <remote> v1.0.1` (the tag must match `VERSAO`).
 3. The Build workflow tests, builds the installer and creates a **draft** release. Review it and click Publish.
 

@@ -120,6 +120,11 @@ details p { margin-top: .5rem; }
 .bug { display: grid; gap: .8rem; margin-top: 3rem; }
 .bug p { max-width: 42rem; }
 
+.versoes { max-width: 44rem; margin-block: 1.6rem; }
+.versoes time { margin-left: .5rem; color: var(--fraco); font: 1rem Atkinson, sans-serif; }
+.versoes ul { margin: .6rem 0 1.8rem; padding-left: 1.3rem; }
+.versoes li { margin-bottom: .4rem; }
+
 .apoio { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding-block: 3.6rem; }
 .apoio p { max-width: 36rem; margin-top: .7rem; }
 .apoio .botao { flex: none; padding: 1rem 1.7rem; font-size: 1.25rem; }

@@ -5,6 +5,7 @@
   "idioma": "Language",
   "nav.instalar": "Install",
   "nav.usar": "How to use",
+  "nav.novidades": "What's new",
   "nav.ajuda": "Help",
 
   "titulo": "Higher or lower? Look at the color.",
@@ -76,6 +77,13 @@
   "bug.github": "Report on GitHub",
   "bug.formulario": "Report without an account",
 
+  "novidades.titulo": "What's new",
+  "novidades.101.escudos": "Reads crests that used to show as \"Not recognized\", such as Everton, Leverkusen, Philadelphia and Derby County.",
+  "novidades.101.lazio": "Recognizes Lazio by the crest the game shows.",
+  "novidades.101.alemao": "Now in German too.",
+  "novidades.101.bug": "The bug report lists the last clues the app didn't recognize. It's only text, and you see it before sending.",
+  "novidades.100.primeira": "First public version.",
+  "novidades.todas": "Full changelog on GitHub",
   "apoio.titulo": "Did it save your streak?",
   "apoio.texto": "HiLo Helper is free and has no ads. If it helped you, a coffee helps pay for the time spent keeping the cards up to date.",
   "rodape.aviso": "Unofficial project, not affiliated with or endorsed by MADFUT, EA or any club or league. Names and trademarks belong to their owners. Card data comes from the fan site madfutdata.com.",

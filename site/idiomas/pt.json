@@ -5,6 +5,7 @@
   "idioma": "Idioma",
   "nav.instalar": "Instalar",
   "nav.usar": "Como usar",
+  "nav.novidades": "Novidades",
   "nav.ajuda": "Ajuda",
 
   "titulo": "Acima ou abaixo? Olhe a cor.",
@@ -76,6 +77,13 @@
   "bug.github": "Relatar no GitHub",
   "bug.formulario": "Relatar sem ter conta",
 
+  "novidades.titulo": "Novidades",
+  "novidades.101.escudos": "Lê escudos que antes apareciam como \"Não reconheci\", como Everton, Leverkusen, Philadelphia e Derby County.",
+  "novidades.101.lazio": "Reconhece a Lazio pelo escudo que o jogo mostra.",
+  "novidades.101.alemao": "Agora também em alemão.",
+  "novidades.101.bug": "O relato de bug lista as últimas dicas que o app não reconheceu. É só texto, e você vê antes de enviar.",
+  "novidades.100.primeira": "Primeira versão pública.",
+  "novidades.todas": "Todas as mudanças no GitHub",
   "apoio.titulo": "Salvou a sua sequência?",
   "apoio.texto": "O HiLo Helper é grátis e não tem anúncios. Se ele ajudou você, um café ajuda a pagar o tempo de manter as cartas em dia.",
   "rodape.aviso": "Projeto não oficial, sem vínculo nem apoio do MADFUT, da EA ou de qualquer clube ou liga. Nomes e marcas pertencem aos seus donos. Os dados das cartas vêm do site de fãs madfutdata.com.",
