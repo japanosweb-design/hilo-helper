@@ -136,9 +136,42 @@ def testar_firme():
     assert r is c
 
 
+def testar_dicas(leitor):
+    """Círculos recortados de prints do jogo (testes/dicas/<campo>-<valor>-<n>.png), lidos como no uso real."""
+    banco, falhas = leitor.banco, []
+
+    def ler(rec):
+        leitor._memo.clear()
+        h, w = rec.shape[:2]
+        return leitor._ler_dica(rec, (w / 2, h / 2, max(h, w) / 2), [])
+
+    arquivos = sorted((RECURSOS / "testes" / "dicas").glob("*.png"))
+    assert arquivos, "faltam os recortes de testes/dicas"
+    for arq in arquivos:
+        campo, valor, _ = arq.stem.split("-")
+        rec, certo = cv2.imread(str(arq)), (campo, int(valor) if valor.isdigit() else valor)
+        d = ler(rec)
+        if (d.campo, d.valor) != certo or d.conf < leitor.nota_minima or campo == "clube" and d.alternativas:
+            falhas.append(f"{arq.name}: leu {d.campo} {d.valor} {d.alternativas}, nota {d.conf:.3f}, 2º {d.segundo}")
+        if campo != "clube":                             # bandeiras e cartas parecidas passam do corte por natureza
+            continue
+        fora = {i: banco.rgba[i] for i, item in enumerate(banco.itens) if item == certo}
+        assert fora, (arq.name, "clube que não está na base")
+        for i in fora:
+            banco.rgba[i] = []                           # sem modelo, a nota é -1
+        d = ler(rec)
+        if d.campo != "desconhecida":
+            falhas.append(f"{arq.name}: sem o clube na base, aceitou {d.campo} {d.valor}, nota {d.conf:.3f}")
+        for i, modelos in fora.items():
+            banco.rgba[i] = modelos
+    leitor._memo.clear()
+    assert not falhas, "dicas lidas errado:\n" + "\n".join(falhas)
+
+
 def testar_leitura():
     aj = Ajudante(carregar_config(RECURSOS / "config.json"))
     banco, M = aj.leitor.banco, aj.motor
+    testar_dicas(aj.leitor)
 
     # As rodadas da demo, lidas pelo leitor de verdade.
     from .demo import desenhar, rodadas

@@ -87,6 +87,7 @@ atualizar_dados.bat          downloads new promos (--tudo: everything)
 | `hol/idiomas/`, `site/idiomas/` | every text of the app and of the site, one file per language |
 | `hol/` | the app: `visao` reads the screen, `motor` does the math, `painel` draws the window, `rede` updates |
 | `empacotar/` | PyInstaller and Inno Setup files |
+| `testes/dicas/` | clue circles cropped from real rounds, used by `hol.testes` (never full screenshots) |
 | `site/` | the landing page, plain HTML, CSS and JS |
 
 The installed app keeps cards, settings and a text log in `%LOCALAPPDATA%\HiLo Helper`. It saves no screenshots.
