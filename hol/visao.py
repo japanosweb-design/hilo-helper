@@ -33,6 +33,8 @@ ESCALAS = (0.46, 0.54, 0.62, 0.66, 0.70, 0.78, 0.86, 0.94)     # 0,66: o tamanho
 MARGEM_DUVIDA = 0.05                        # diferença de nota abaixo da qual dois modelos contam como empate
 PESO_SOBRA = 0.35                           # desconto pela fração do desenho que o modelo não cobre
 PESO_COR = 0.004                            # desconto por unidade de diferença média de cor (0-255)
+MATIZ = {"rare_gold": 47.0, "rare_bronze": 29.0}    # graus, no miolo da carta. Mesmo desenho: a nota quase empata sempre
+FOLGA_MATIZ = 4.0                           # tão perto do meio entre os dois matizes, a dúvida continua
 
 
 @dataclass
@@ -159,6 +161,25 @@ class BancoDicas:
             melhor = max(melhor, float(forma) - PESO_COR * float(dif) - PESO_SOBRA * sobra)
         return melhor
 
+    @staticmethod
+    def _ouro_ou_bronze(notas: list, limpo: np.ndarray, fundo: np.ndarray) -> list:
+        """Entre ouro e bronze quem decide é o matiz do miolo da carta: o outro sai do empate.
+        Sem o fundo na conta, a carta que ainda está aparecendo (meio transparente) dá o mesmo matiz."""
+        par = [n for n in notas if n[0] == "tipo" and n[1] in MATIZ]
+        if len(par) < 2 or par[0] != notas[0]:
+            return notas
+        m = slice(round(LADO * 0.38), round(LADO * 0.62))
+        b, g, r = limpo[m, m].mean(axis=(0, 1)) - fundo
+        if not r > g > b:                               # nem ouro nem bronze: fica a dúvida
+            return notas
+        desvio = 60.0 * (g - b) / (r - b) - sum(MATIZ.values()) / 2
+        if abs(desvio) < FOLGA_MATIZ:
+            return notas
+        certo = "rare_gold" if desvio > 0 else "rare_bronze"
+        nota = next(n[2] for n in par if n[1] == certo)
+        notas = [(c, v, min(n, nota - 2 * MARGEM_DUVIDA) if c == "tipo" and v in MATIZ and v != certo else n) for c, v, n in notas]
+        return sorted(notas, key=lambda t: -t[2])
+
     def _triagem(self, grupos: list, alvo: np.ndarray, fundo: np.ndarray, frente: np.ndarray) -> np.ndarray:
         """A mesma conta de _nota para todas as miniaturas de uma vez (multiplicação de matrizes
         no lugar de ~3.800 chamadas a matchTemplate). Devolve a melhor nota de cada item
@@ -213,7 +234,8 @@ class BancoDicas:
         notas = [(*self.itens[i], n) for i, n in zip(ordem, finas)]
         notas.sort(key=lambda t: -t[2])
         vistos = set()                                  # duas referências do mesmo clube contam uma vez, com a melhor nota
-        return [n for n in notas if not (n[:2] in vistos or vistos.add(n[:2]))]
+        notas = [n for n in notas if not (n[:2] in vistos or vistos.add(n[:2]))]
+        return self._ouro_ou_bronze(notas, limpo, fundo)
 
 
 # ------------------------------------------------------------------ leitor
