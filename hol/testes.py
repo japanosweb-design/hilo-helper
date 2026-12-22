@@ -19,9 +19,9 @@ import cv2
 import numpy as np
 
 from . import VERSAO, rede, textos
-from .app import Ajudante, Conselho, Firme, carregar_config
+from .app import Ajudante, Conselho, Fim, Firme, Runs, carregar_config
 from .pastas import DADOS, PROJETO, RECURSOS
-from .visao import LADO, LADO_MINI, MATIZ, Dica, Leitor, Leitura
+from .visao import LADO, LADO_MINI, MATIZ, Caixa, Dica, Leitor, Leitura
 
 
 def testar_textos():
@@ -33,7 +33,7 @@ def testar_textos():
             assert campos(texto) == campos(en[chave]), (idioma, chave)
     # todo código de estado que o app emite tem título e ajuda; toda chave citada existe
     fonte = "\n".join((Path(__file__).parent / f"{m}.py").read_text(encoding="utf-8")
-                      for m in ("app", "captura", "visao", "painel", "tutorial", "demo", "rede"))
+                      for m in ("app", "captura", "visao", "painel", "tutorial", "demo", "rede", "estatisticas"))
     codigos = set(re.findall(r'(?:status=|\.motivo = |(?<!metodo, self)\.erro(?:, self\.detalhe)? = |cap\.detalhe = None, )"(\w+)"', fonte))
     assert len(codigos) >= 12, codigos
     for c in codigos - {"sem_dicas"}:                    # sem_dicas não vira tela: é o aviso.sem_dicas
@@ -192,6 +192,68 @@ def testar_circulos():
         cv2.HoughCircles = hough
 
 
+def testar_placar():
+    """Textos e posições das telas reais: o placar, o fim da run e a linha de rótulos que travou uma rodada inteira."""
+    cx = lambda t, x, y, w=60, h=20: Caixa(x - w / 2, y - h / 2, x + w / 2, y + h / 2, t, 1.0)
+    jogo = [cx("CURRENT POINTS", 160, 240, 130), cx("36,895", 180, 270, 100, 30), cx("STREAK", 440, 240), cx("87", 440, 270)]
+    fim = [cx("RESULTS", 290, 300), cx("WIN STREAK", 170, 470, 100), cx("87", 170, 500), cx("LTM POINTS", 170, 700), cx("36,895", 480, 700)]
+    menu = [cx("BEST STREAK", 130, 420, 100), cx("219", 130, 445)]
+    assert Leitor._placar(jogo) == (87, 36895, False)
+    assert Leitor._placar([cx("CURRENTPOINTS", 160, 240, 130), cx("①50", 180, 270)])[1] == 50
+    assert Leitor._placar(fim) == Leitor._placar(fim[:3]) == (None, None, True) and Leitor._placar(menu) == (None, None, False)
+    with tempfile.TemporaryDirectory() as pasta:
+        runs = Runs(Path(pasta) / "runs.csv")
+        total = lambda: (len(runs.historico()), sum(r["pontos"] for r in runs.historico()))
+        L = lambda t: Leitura(**dict(zip(("sequencia", "pontos", "resultado"), Leitor._placar(t))), recorde=Leitor._recorde(t))
+        recorde = lambda n: [*fim, cx("PERSONAL BEST", 420, 530, 100), cx(str(n), 520, 530, 40)]
+        assert total() == (0, 0) and [runs.ver(L(t)) for t in (fim, jogo)] == [None, None]
+        assert runs.ver(L(fim)) is None and total() == (1, 36895), "grava já, mas espera a tela mostrar o recorde"
+        f = runs.ver(L(recorde(219)))
+        assert (f.sequencia, f.pontos, f.recorde, f.novo_recorde) == (87, 36895, 219, False) and runs.ver(L(recorde(219))) is None
+        runs.ver(L(jogo))
+        assert not runs.ver(L(recorde(87))).novo_recorde, "igualar não é recorde novo"
+        runs.arq.unlink()
+        runs.ver(L(jogo))
+        assert runs.ver(L(recorde(87))).novo_recorde and total() == (1, 36895)
+        runs.ver(L(jogo)), runs.ver(L(fim))
+        assert runs.ver(Leitura()).sequencia == 87, "saiu da tela antes de ler o recorde: mostra o resumo mesmo assim"
+        # a resposta só explica a derrota se foi dada para a última pergunta
+        pergunta = lambda nome: Leitura(ok=True, sequencia=87, pontos=36895, stat="pas", nome=nome)
+        carta = Leitura(motivo="sem_pergunta", nome="Bale", sequencia=87, pontos=36895)
+        for ultima, vale in (("Suazo", True), ("Nusa", False)):
+            c = Conselho(pronto=True, leitura=pergunta("Suazo"))
+            runs.ver(c.leitura, c), runs.ver(pergunta(ultima)), runs.ver(carta)
+            f = runs.ver(L(recorde(219)))
+            assert f.carta is carta and (f.resposta is c) == vale
+        # certeza, pulo, risco vencido contra o palpite (saiu 60 com 70% de ser maior que 70), releitura e derrota
+        def resposta(seq, veredito, nome, pac):
+            return Conselho(pronto=True, veredito=veredito, lado="ACIMA", confianca=0.7, previsao=SimpleNamespace(stat="pac", atual=pac),
+                            leitura=Leitura(ok=True, sequencia=seq, pontos=5, stat="pac", nome=nome, stats={"pac": pac}))
+        for c in (resposta(9, "ACIMA", "X", 50), resposta(0, "ACIMA", "A", 50), resposta(1, "PULAR", "B", 80), resposta(1, "PULAR", "C", 70),
+                  resposta(2, "PULAR", "D", 60), resposta(2, "PULAR", "D", 60)):
+            runs.ver(c.leitura, c)
+        f = runs.ver(L(recorde(219)))
+        assert (f.sequencia, f.certezas, f.pulos, f.riscos, round(f.sufoco, 2)) == (2, 1, 1, 1, 0.3), f
+        assert runs.respostas == []
+        # arquivo de antes das colunas novas, com uma linha estragada: ganha as colunas sem perder as runs antigas
+        from .estatisticas import resumir
+        runs.arq.write_text("quando;sequencia;pontos\n2026-12-21T23:51:20;87;36895\nlixo;x;\n", encoding="utf-8")
+        assert resumir(runs.historico())["tempo"] == 0 and resumir([])["runs"] == 0
+        runs._gravar(Fim(109, 51300, certezas=106, riscos=3, pulos=10, sufoco=0.42, segundos=1026)), runs._gravar(Fim(4, 50, segundos=30))
+        s = resumir(runs.historico())
+        assert (s["runs"], s["pontos"], s["melhor"], s["pulos"], s["tempo"], s["sufoco"], s["boas"]) == (3, 88245, 109, 10, 1056, 0.42, 2), s
+        assert s["estimadas"] == 0 and round(s["media"], 1) == 66.7 and runs.historico()[0]["pulos"] is None
+    for n in range(4):                                   # bolinhas do painel SKIPS
+        painel = np.zeros((80, 120, 3), np.uint8)
+        for k in range(3):
+            cv2.circle(painel, (35 + 27 * k, 52), 9, (40, 160, 250), -1 if k < n else 1)
+        assert Leitor._pulos(painel, [cx("SKIPS", 60, 20, 62, 22)]) == n
+    assert Leitor._pulos(painel, []) is None
+    uma = [cx("PAC SHO", 230, 600), cx("PAS", 290, 600, 30), cx("DRI9DEF PHY", 370, 600, 100)]
+    duas = [cx("PAC SHO PAS DRI DEF PHY", 150, 600, 200), cx("PAC SHO", 350, 600), cx("DRI9DEF PHY", 450, 600, 90)]
+    assert Leitor._linha_rotulos(uma)["n"] == 6 < Leitor._linha_rotulos(duas)["n"]
+
+
 def testar_dicas(leitor):
     """Círculos recortados de prints do jogo (testes/dicas/<campo>-<valor>-<n>.png), lidos como no uso real."""
     banco, falhas = leitor.banco, []
@@ -301,9 +363,25 @@ def testar_leitura():
     # maioria de um lado e peso do outro: a frase não pode dizer uma coisa e o palpite outra
     contra = next(x for v in range(50, 95) if (x := aconselhar("phy", v, [("posicao", "CM")]))
                   and (x.previsao.n_acima > x.previsao.n_abaixo) != (x.lado == "ACIMA"))
+    # Fim da run: a chance da carta que saiu, e as frases com e sem pulo.
+    from .painel import explicar_carta, frase_fim
+    fora = next(k for k in range(len(M)) if M.pos[k] == "GK")
+    dentro = int(np.flatnonzero(M._mascara(parelho.previsao.usadas) & (M.val["phy"] != parelho.previsao.atual))[0])
+    fins = [Fim(87, 36895)]
+    for k in (dentro, fora):
+        q = M.carta(k)
+        fins.append(aj.explicar_fim(Fim(87, 36895, resposta=parelho, carta=Leitura(
+            nome=q["nome"], ovr=q["ovr"], pos=q["pos"], stats={s: q[s] for s in ("pac", "sho", "pas", "dri", "def", "phy")}))))
+    assert 0 < fins[1].chance < 1 and fins[2].chance is None and explicar_carta(fins[0]) == ""
     antes = textos.idioma
     for idioma in textos.IDIOMAS:
         textos.usar(idioma)
+        for f in fins:
+            f.sufoco = 0.3
+            assert "{" not in explicar_carta(f) + frase_fim(f)
+        for n in (None, 0, 1, 2):
+            parelho.leitura.pulos = n
+            assert "{" not in explicar(parelho)
         for x in (c, sem, vazia, parelho, favorito, sem_base, contra):
             assert "{" not in explicar(x) + frase_avisos(x.avisos)
     textos.usar(antes)
@@ -316,6 +394,7 @@ def main() -> int:
     testar_rede()
     testar_firme()
     testar_circulos()
+    testar_placar()
     if (DADOS / "cartas.json").exists() or "--completo" in sys.argv:
         testar_leitura()
         print("tudo certo")

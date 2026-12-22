@@ -78,6 +78,11 @@
   "bug.formulario": "Informar sin cuenta",
 
   "novidades.titulo": "Novedades",
+  "novidades.110.travou": "Corrige rondas en las que la app se quedaba en \"Revelando\" y no respondía.",
+  "novidades.110.pulos": "Cuenta tus saltos: te dice que uses uno si lo tienes y muestra la mejor opción si no.",
+  "novidades.110.resumo": "Muestra un resumen al acabar la partida: racha, puntos, récord, la carta que la acabó y su probabilidad. Las buenas se celebran.",
+  "novidades.110.estatisticas": "Página nueva en el menú con tus estadísticas: partidas, puntos totales, medias y últimas partidas. Se quedan en tu PC.",
+  "novidades.110.pesos": "Porcentajes ajustados con 955 rondas reales.",
   "novidades.102.ouro": "Distingue las cartas de oro de las de bronce, en vez de mostrar las dos.",
   "novidades.102.circulos": "Ya no muestra pistas \"No reconocida\" que no estaban en el juego.",
   "novidades.102.franca": "Francia aparece solo con su nombre. Nueva Caledonia tiene la misma bandera y se sigue contando.",

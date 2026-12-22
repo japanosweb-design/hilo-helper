@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 (2026-12-22)
+
+- Fixes rounds where the app got stuck on "Revealing" and never answered.
+- Counts your skips: tells you to use one when you have it, and shows the best guess when you don't.
+- Shows a summary when a run ends: streak, points, record, the card that ended it and its chance. Good runs get a celebration.
+- New page in the menu with your stats: runs, total points, averages and latest runs. They stay on your PC.
+- Percentages adjusted with 955 real rounds.
+
 ## 1.0.2 (2026-12-21)
 
 - Tells gold cards from bronze instead of showing "Gold or Bronze".

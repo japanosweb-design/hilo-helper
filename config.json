@@ -13,11 +13,11 @@
     "threads_ocr": 6
   },
   "pesos": {
-    "bronze": 0.03,
-    "prata": 0.03,
+    "bronze": 0.19,
+    "prata": 0.08,
     "ouro": 1.0,
-    "especial": 2.58,
-    "por_ponto_ovr": 1.11,
+    "especial": 0.9,
+    "por_ponto_ovr": 1.145,
     "suavizacao": 0.25
   }
 }

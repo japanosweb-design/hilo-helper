@@ -16,6 +16,8 @@ Free, no ads, no account. Windows 10 or 11, 64-bit, about 90 MB.
 
 - Says Higher or Lower only when every possible card is on that side.
 - When the cards are split, tells you to skip and gives you the best guess with its percentage.
+- Counts your skips and tells you when to use one.
+- Sums up each run when it ends and keeps your stats: points, streaks and averages.
 - Waits for all the clues before answering, usually about a second, so the answer doesn't change on you.
 - Works in English, Portuguese, Spanish and German.
 - Downloads new cards by itself and updates in one click.
@@ -67,7 +69,7 @@ Keep the phone window open. Other windows can cover it, but don't minimize it.
   card may be missing from the data.
 
 Card data and images come from the fan site [madfutdata.com](https://madfutdata.com) and the public addresses it uses.
-The rules and starting weights come from the community helper at madfuthigherlower.netlify.app.
+The rules come from the community helper at madfuthigherlower.netlify.app. The weights were fitted on real rounds.
 
 ## Development
 
@@ -78,6 +80,7 @@ instalar.bat                 creates .venv, installs the libraries, downloads th
 iniciar.bat                  runs the app
 iniciar.bat --imagem x.png   reads a saved screenshot and prints the result
 iniciar.bat --listar-janelas lists window titles
+iniciar.bat --gravar         development only: also saves screens and readings to debug/
 atualizar_dados.bat          downloads new promos (--tudo: everything)
 .venv\Scripts\python -m hol.testes
 ```
@@ -92,7 +95,7 @@ atualizar_dados.bat          downloads new promos (--tudo: everything)
 | `testes/dicas/` | clue circles cropped from real rounds, used by `hol.testes` (never full screenshots) |
 | `site/` | the landing page, plain HTML, CSS and JS |
 
-The installed app keeps cards, settings and a text log in `%LOCALAPPDATA%\HiLo Helper`. It saves no screenshots.
+The installed app keeps cards, settings, your run history (`registros\runs.csv`) and a text log in `%LOCALAPPDATA%\HiLo Helper`. It saves no screenshots.
 
 To preview the site: `copy projeto.json site\` and `python -m http.server -d site`.
 
