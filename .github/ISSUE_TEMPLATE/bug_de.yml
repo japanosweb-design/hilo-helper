@@ -1,0 +1,34 @@
+name: "Fehler melden (Deutsch)"
+description: "Etwas in HiLo Helper funktioniert nicht"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Danke für deine Meldung. Wenn du aus der App kommst, sind Version, System und Sprache bereits ausgefüllt."
+  - type: input
+    id: version
+    attributes:
+      label: "App-Version"
+      description: "Steht ganz unten im Menü, zum Beispiel 1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: "Betriebssystem"
+      placeholder: "Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: "Sprache"
+      placeholder: "Deutsch"
+  - type: textarea
+    id: details
+    attributes:
+      label: "Was ist passiert?"
+      description: "Beschreibe, was passiert ist, was du erwartet hast und wie sich der Fehler erneut auslösen lässt. Ein Screenshot hilft sehr. Ziehe ihn in das Textfeld. Verdecke vorher alles Persönliche."
+    validations:
+      required: true

@@ -10,14 +10,14 @@ three clues against more than 21,000 cards and shows a color: green for higher, 
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/nuccig)
 
 Free, no ads, no account. Windows 10 or 11, 64-bit, about 90 MB.
-[Illustrated instructions](https://nuccig.github.io/hilo-helper/) in English, Português and Español.
+[Illustrated instructions](https://nuccig.github.io/hilo-helper/) in English, Português, Español and Deutsch.
 
 ## What it does
 
 - Says Higher or Lower only when every possible card is on that side.
 - When the cards are split, tells you to skip and gives you the best guess with its percentage.
 - Waits for all the clues before answering, usually about a second, so the answer doesn't change on you.
-- Works in English, Portuguese and Spanish.
+- Works in English, Portuguese, Spanish and German.
 - Downloads new cards by itself and updates in one click.
 - Only looks at the picture of your phone on the PC. You make every tap: it doesn't touch the game or your phone.
 

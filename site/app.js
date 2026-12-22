@@ -1,5 +1,5 @@
 // Idioma, links e a rodada de exemplo do topo. Textos em idiomas/*.json; links em projeto.json (raiz do repositório).
-const IDIOMAS = ["en", "pt", "es"];
+const IDIOMAS = ["en", "pt", "es", "de"];
 const $ = (id) => document.getElementById(id);
 const json = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${url}: ${r.status}`))));
 
