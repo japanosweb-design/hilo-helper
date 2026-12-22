@@ -77,7 +77,11 @@ class Leitura:
     pos: str | None = None
     stats: dict = field(default_factory=dict)
     dicas: list = field(default_factory=list)
-    sequencia: int | None = None           # WIN STREAK, se lido
+    sequencia: int | None = None           # STREAK, se lido
+    pontos: int | None = None              # CURRENT POINTS, se lido
+    pulos: int | None = None               # bolinhas acesas do painel SKIPS, se ele apareceu
+    recorde: int | None = None             # BEST STREAK do menu ou PERSONAL BEST do fim, se lido
+    resultado: bool = False                # tela RESULTS: a run acabou e os pontos foram creditados
     caixas: list = field(default_factory=list)
     recorte: tuple = (0, 0, 0, 0)          # x0,y0,x1,y1 da área útil dentro do frame
     largura: int = 0                       # largura (px) da área útil: abaixo de ~450 a leitura fica frágil
@@ -377,11 +381,55 @@ class Leitor:
         linha.sort(key=lambda t: -len(t[1]))
         ref = linha[0][0]
         grupo = [(c, p) for c, p in linha if abs(c.cy - ref.cy) < ref.h * 0.8]
-        total = sum(len(p) for _, p in grupo)
+        # Duas cartas na tela repetem rótulo. Sem repetição é uma só, mesmo que a soma passe de 6: a linha lida pela metade
+        # ("DRI9DEF PHY") conta como inteira e se somaria aos outros pedaços, e a rodada toda pareceria revelação.
+        lidos = [r for c, _ in grupo for r in re.findall(r"PAC|SHO|PAS|DRI|DEF|PHY", re.sub(r"[^A-Z]", "", c.texto.upper()))]
+        total = sum(len(p) for _, p in grupo) if len(lidos) > len(set(lidos)) else 6
         x0 = min(c.x0 for c, _ in grupo); x1 = max(c.x1 for c, _ in grupo)
         y0 = min(c.y0 for c, _ in grupo); y1 = max(c.y1 for c, _ in grupo)
         return {"x0": x0, "x1": x1, "y0": y0, "y1": y1, "h": ref.h, "n": total,
                 "caixas": [c for c, _ in grupo]}
+
+    @staticmethod
+    def _placar(caixas: list) -> tuple:
+        """(sequência, pontos, é a tela RESULTS), cada número None se não lido. Ignora BEST/AVERAGE/WIN STREAK, do menu e do fim."""
+        def embaixo(rotulo, numero):
+            for c in caixas:
+                if re.sub(r"[^A-Z]", "", c.texto.upper()) == rotulo:
+                    emb = [(o.cy, m[1]) for o in caixas if o is not c and (m := re.fullmatch(numero, o.texto))
+                           and 0 < o.cy - c.cy < c.h * 3.5 and abs(o.cx - c.cx) < c.w * 0.7]
+                    if emb:
+                        return int(re.sub(r"\D", "", min(emb)[1]))
+        rotulos = {re.sub(r"[^A-Z]", "", c.texto.upper()) for c in caixas}
+        return (embaixo("STREAK", r"(\d{1,4})"), embaixo("CURRENTPOINTS", r"\D{0,2}(\d{1,3}(?:[.,]?\d{3})*)"),
+                "RESULTS" in rotulos and bool(rotulos & {"WINSTREAK", "PERSONALBEST", "LTMPOINTS"}))      # entram um a um
+
+    @staticmethod
+    def _recorde(caixas: list) -> int | None:
+        """BEST STREAK tem o número embaixo; PERSONAL BEST, ao lado."""
+        for c in caixas:
+            rotulo = re.sub(r"[^A-Z]", "", c.texto.upper())
+            for o in caixas:
+                if re.fullmatch(r"\d{1,4}", o.texto) and (
+                        rotulo == "BESTSTREAK" and 0 < o.cy - c.cy < c.h * 3.5 and abs(o.cx - c.cx) < c.w * 0.7
+                        or rotulo == "PERSONALBEST" and abs(o.cy - c.cy) < c.h and 0 < o.x0 - c.x1 < c.w):
+                    return int(o.texto)
+        return None
+
+    @staticmethod
+    def _pulos(img: np.ndarray, caixas: list) -> int | None:
+        """Conta as bolinhas acesas (laranja) logo abaixo da palavra SKIPS."""
+        c = next((c for c in caixas if re.sub(r"[^A-Z]", "", c.texto.upper()) == "SKIPS"), None)
+        if c is None:
+            return None
+        rec = img[int(c.y1):int(c.y1 + c.h * 1.7), int(max(0, c.cx - c.w * 0.7)):int(c.cx + c.w * 0.8)]
+        if rec.size == 0:
+            return None
+        hsv = cv2.cvtColor(rec, cv2.COLOR_BGR2HSV)
+        aceso = cv2.inRange(hsv, (8, 130, 170), (30, 255, 255))
+        _, _, est, _ = cv2.connectedComponentsWithStats(aceso)
+        minimo = (c.w * 0.13) ** 2
+        return min(3, sum(1 for _, _, w, h, area in est[1:] if area >= minimo and 0.6 < w / h < 1.6))
 
     @staticmethod
     def _pergunta(caixas: list, rot) -> str | None:
@@ -585,12 +633,8 @@ class Leitor:
             L.motivo = "procurando"
             return L
 
-        for c in caixas:                      # sequência (opcional)
-            if "STREAK" in c.texto.upper():
-                emb = [o for o in caixas if o is not c and re.fullmatch(r"\d{1,4}", o.texto)
-                       and 0 < o.cy - c.cy < c.h * 3.5 and abs(o.cx - c.cx) < c.w * 0.7]
-                if emb:
-                    L.sequencia = int(min(emb, key=lambda o: o.cy).texto)
+        L.sequencia, L.pontos, L.resultado = self._placar(caixas)
+        L.recorde, L.pulos = self._recorde(caixas), self._pulos(img, caixas)
 
         rot = self._linha_rotulos(caixas)
         L.stat = self._pergunta(caixas, rot)

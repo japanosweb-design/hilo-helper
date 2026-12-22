@@ -14,13 +14,13 @@ CAMPOS_DICA = ("tipo", "clube", "liga", "nacao", "posicao")
 
 PESOS_PADRAO = {
     # Quanto cada carta "conta" no sorteio, em relação a uma ouro.
-    # Valores de partida tirados do helper da comunidade (463 cartas anotadas).
-    "bronze": 0.03,
-    "prata": 0.03,
+    # Ajustados em 955 rodadas reais com mais de uma carta possível (dez/2026).
+    "bronze": 0.19,
+    "prata": 0.08,
     "ouro": 1.0,
-    "especial": 2.58,
+    "especial": 0.9,
     # Cada ponto de overall a mais multiplica o peso por este fator.
-    "por_ponto_ovr": 1.11,
+    "por_ponto_ovr": 1.145,
     # Puxa a chance um pouco para a taxa-base quando sobram poucas cartas
     # (protege contra base desatualizada ou dica mal lida). 0 desliga.
     "suavizacao": 0.25,
@@ -166,6 +166,12 @@ class Motor:
                         n_acima=int(acima.sum()), n_abaixo=int((~acima).sum()), empates=empates,
                         usadas=usadas, ignoradas=ignoradas, exemplos=exemplos,
                         unica=(self.nome[idx[0]], int(valores[idx[0]])) if len(idx) == 1 else None)
+
+    def chance_da_carta(self, prev: Previsao, i: int) -> float | None:
+        """Quanto a carta `i` pesava entre as possíveis daquela previsão. None se não era uma delas."""
+        valores = self.val[prev.stat]
+        m = self._mascara(prev.usadas) & (valores != prev.atual)
+        return float(self.peso[i] / self.peso[m].sum()) if m[i] else None
 
     # ------------------------------------------------------- carta da tela
     def identificar(self, nome: str | None, ovr: int | None, pos: str | None = None,
