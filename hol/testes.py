@@ -275,7 +275,12 @@ def testar_leitura():
         aj.leitor = SimpleNamespace(ler=lambda _: L)
         return aj.analisar(None)
 
-    from .painel import explicar, frase_avisos
+    from .painel import explicar, frase_avisos, nome_dica
+    franca = aj.rotulo("nacao", 18)
+    for v, alt in ((18, [215]), (215, [18])):            # bandeiras idênticas: um nome só, e a conta com os dois países
+        d = Dica("nacao", v, 0.9, (0, 0, 1), None, alt)
+        assert nome_dica(aj, d) == franca and M.prever("pac", 50, {"nacao": [v, *alt]}).n > M.prever("pac", 50, {"nacao": 18}).n
+    assert nome_dica(aj, Dica("nacao", 27, 0.9, (0, 0, 1), None, [83])).count(textos.t("ou")) == 1
     olise = [("tipo", "bundesliga_potm"), ("clube", 21), ("posicao", "RW")]
     c = aconselhar("phy", 78, olise)
     assert (c.veredito, c.certeza) == ("ABAIXO", True)
