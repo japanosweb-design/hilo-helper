@@ -21,6 +21,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageStat, ImageTk
 from . import VERSAO, rede, textos
 from .pastas import PROJETO, gravar_preferencias, ler_preferencias
 from .textos import t as txt, tn as txtn
+from .visao import REFERENCIAS
 
 log = logging.getLogger("hol")
 LARG, ALT = 400, 376                                # em px a 100%; tudo é multiplicado pela escala da tela
@@ -247,7 +248,10 @@ class Painel:
             lado, k = 62, 4
             w = self.px(lado)
             img = Image.new("RGBA", (w * k, w * k), (0, 0, 0, 0))
-            arq = self.assets / PASTA_CAMPO.get(campo, "") / f"{valor}.png"
+            nome = f"{PASTA_CAMPO.get(campo, '')}/{valor}.png"
+            arq = REFERENCIAS / nome            # o mesmo escudo que o jogo mostra, quando o da base é outro
+            if not arq.exists():
+                arq = self.assets / nome
             logo = Image.open(arq).convert("RGBA") if campo in PASTA_CAMPO and arq.exists() else None
             disco = DISCO if campo else DISCO_VAZIO
             if logo:                                # logo escuro (ex.: Premier League) some no disco escuro

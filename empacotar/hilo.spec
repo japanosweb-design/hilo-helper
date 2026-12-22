@@ -4,7 +4,8 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 RAIZ = Path(SPECPATH).parent
-datas = [(str(RAIZ / "projeto.json"), "."), (str(RAIZ / "LICENSE"), "."), (str(RAIZ / "hol" / "idiomas"), "hol/idiomas")]
+datas = [(str(RAIZ / "projeto.json"), "."), (str(RAIZ / "LICENSE"), "."), (str(RAIZ / "hol" / "idiomas"), "hol/idiomas"),
+         (str(RAIZ / "hol" / "referencias"), "hol/referencias")]
 datas += collect_data_files("rapidocr")
 if (RAIZ / "cartas" / "cards.json").exists():        # pacote de cartas junto: a primeira abertura não depende da internet
     datas.append((str(RAIZ / "cartas"), "cartas"))

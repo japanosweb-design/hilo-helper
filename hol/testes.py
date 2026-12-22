@@ -165,12 +165,16 @@ def testar_dicas(leitor):
         for i, modelos in fora.items():
             banco.rgba[i] = modelos
     leitor._memo.clear()
+    todas = [n[:2] for n in banco.identificar(cv2.imread(str(arquivos[0])), pre=len(banco))]
+    assert len(todas) == len(set(todas)), "duas referências do mesmo clube viraram dois candidatos"
     assert not falhas, "dicas lidas errado:\n" + "\n".join(falhas)
 
 
 def testar_leitura():
     aj = Ajudante(carregar_config(RECURSOS / "config.json"))
+    aj.recarregar()                                      # as referências que vêm com o app sobrevivem à troca de cartas
     banco, M = aj.leitor.banco, aj.motor
+    assert banco.itens.count(("clube", 115841)) == 2, "Lazio: falta o escudo real ou o genérico"
     testar_dicas(aj.leitor)
 
     # As rodadas da demo, lidas pelo leitor de verdade.
