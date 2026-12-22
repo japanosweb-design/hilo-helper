@@ -64,6 +64,23 @@ def testar_rede():
         modelo = (RECURSOS / ".github" / "ISSUE_TEMPLATE" / q["template"][0]).read_text(encoding="utf-8")
         for campo in q.keys() - {"template", "title"}:
             assert f"id: {campo}\n" in modelo, (idioma, campo)
+
+    # dicas não reconhecidas no link: as 3 últimas, sem repetir; sem nenhuma, só o modelo
+    detalhes = lambda: parse_qs(urlsplit(rede.url_issue()).query, keep_blank_values=True)["details"][0]
+    guardadas, rede.desconhecidas = rede.desconhecidas, ()
+    for idioma in textos.IDIOMAS:
+        textos.usar(idioma)
+        rede.desconhecidas = ()
+        assert detalhes() == textos.t("bug.modelo")
+        for campo, valor, nome, nota in (("nacao", 7, "Belgium", 0.4), ("clube", 7, "Everton", 0.41), ("clube", 327, "Beşiktaş", 0.3),
+                                         ("clube", 7, "Everton", 0.4987), ("tipo", "rare_gold", "Gold", 0.2)):
+            rede.anotar_desconhecida(campo, valor, nome, nota, 0.5)
+        linhas = [li for li in detalhes().splitlines() if li.startswith("- ")]
+        clube, tipo = textos.t("campo.clube"), textos.t("campo.tipo")
+        assert linhas == [f"- {clube}: Beşiktaş (327), 0.300 / 0.500", f"- {clube}: Everton (7), 0.499 / 0.500",
+                          f"- {tipo}: Gold (rare_gold), 0.200 / 0.500"], linhas
+        assert detalhes().startswith(textos.t("bug.modelo").rstrip("\n")) and len(rede.url_issue()) < 1500, len(rede.url_issue())
+    rede.desconhecidas = guardadas
     textos.usar(antes)
 
     def pacote(versao, cartas="[[1]]"):

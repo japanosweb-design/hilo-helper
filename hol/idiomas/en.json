@@ -87,6 +87,7 @@
   "recado.baixando_versao": "Downloading version {versao}. The app will restart.",
   "recado.atualizacao_falhou": "Update failed. Opening the download page.",
   "bug.modelo": "What happened:\n\n\nWhat I expected:\n\n\nHow to make it happen again:\n1. \n2. \n",
+  "bug.dicas": "Clues the app didn't recognize (best match, score / cutoff):",
   "tutorial.janela": "Setup guide",
   "tutorial.voltar": "Back",
   "tutorial.avancar": "Next",

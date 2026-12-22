@@ -388,6 +388,10 @@ class Laco(threading.Thread):
                              [(d.campo, d.valor, round(float(d.conf), 2), d.segundo) for d in c.leitura.dicas],
                              self.tempo_leitura, f" | avisos: {c.avisos}" if c.avisos else "")
                     if not demo:                      # a demo não entra no histórico do usuário
+                        for d in c.leitura.dicas:
+                            if d.campo == "desconhecida" and d.segundo:
+                                campo, valor, nota = d.segundo
+                                rede.anotar_desconhecida(campo, valor, self.aj.rotulo(campo, valor), nota, self.aj.leitor.nota_minima)
                         self._registrar(REGISTROS / "rodadas.csv", c, self.tempo_leitura, self.metodo)
             else:
                 firme, mostrada = Firme(), None

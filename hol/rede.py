@@ -155,11 +155,30 @@ def sistema() -> str:
     return f"{platform.system()} {platform.release()} ({platform.version()})"
 
 
+desconhecidas = ()          # últimas dicas não reconhecidas, só em memória: ((campo, valor), nome, nota, corte)
+
+
+def anotar_desconhecida(campo: str, valor, nome: str, nota: float, corte: float):
+    """Guarda o melhor candidato de uma dica que ficou abaixo do corte: as 3 últimas, sem repetir."""
+    global desconhecidas                # troca a tupla inteira: a janela lê isto de outra thread
+    outras = [d for d in desconhecidas if d[0] != (campo, valor)]
+    desconhecidas = (*outras[-2:], ((campo, valor), nome, nota, corte))
+
+
+def _detalhes() -> str:
+    texto = textos.t("bug.modelo")
+    if desconhecidas:
+        texto = texto.rstrip("\n") + "\n\n" + textos.t("bug.dicas") + "".join(
+            f"\n- {textos.t(f'campo.{campo}')}: {nome} ({valor}), {nota:.3f} / {corte:.3f}"
+            for (campo, valor), nome, nota, corte in desconhecidas)
+    return texto
+
+
 def url_issue() -> str:
     """Issue nova já preenchida. Os nomes dos campos são os ids de .github/ISSUE_TEMPLATE/bug_*.yml."""
     return f"https://github.com/{REPO}/issues/new?" + urlencode({
         "template": f"bug_{textos.idioma}.yml", "title": "[Bug] ", "version": VERSAO, "os": sistema(),
-        "language": textos.IDIOMAS[textos.idioma], "details": textos.t("bug.modelo")}, quote_via=quote)
+        "language": textos.IDIOMAS[textos.idioma], "details": _detalhes()}, quote_via=quote)
 
 
 def url_formulario() -> str:
