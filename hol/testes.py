@@ -21,7 +21,7 @@ import numpy as np
 from . import VERSAO, rede, textos
 from .app import Ajudante, Conselho, Firme, carregar_config
 from .pastas import DADOS, PROJETO, RECURSOS
-from .visao import LADO_MINI, Dica, Leitura
+from .visao import LADO, LADO_MINI, MATIZ, Dica, Leitor, Leitura
 
 
 def testar_textos():
@@ -158,6 +158,40 @@ def testar_firme():
     assert r is c
 
 
+def testar_circulos():
+    """Aba NEXT CARD desenhada com o painel SKIPS dois passos acima, como no iPhone 13 Pro Max."""
+    def tela(n):
+        img = np.full((1000, 480, 3), (60, 20, 40), np.uint8)
+        roxo = (255, 60, 150)
+        cv2.rectangle(img, (404, 176), (520, 262), (15, 5, 10), -1)            # painel de canto redondo
+        cv2.line(img, (430, 176), (480, 176), roxo, 3)
+        cv2.line(img, (400, 206), (400, 226), roxo, 3)
+        cv2.line(img, (430, 256), (480, 256), roxo, 3)
+        cv2.ellipse(img, (430, 206), (30, 30), 0, 180, 270, roxo, 3, cv2.LINE_AA)
+        cv2.ellipse(img, (430, 226), (30, 30), 0, 90, 180, roxo, 3, cv2.LINE_AA)
+        for k in range(n):
+            cv2.circle(img, (430, 360 + 68 * k), 28, (0, 0, 0), -1)
+            cv2.circle(img, (430, 360 + 68 * k), 28, roxo, 3, cv2.LINE_AA)
+        return img
+
+    hough = cv2.HoughCircles
+
+    def com(mudar):                                      # candidatos do Hough: [(x, y, r)], x a partir de 68% da largura
+        def falso(*a, **k):
+            return np.float32([mudar([c for c in hough(*a, **k)[0] if abs(c[0] + 326 - 430) < 6 and c[1] > 320])])
+        return falso
+
+    painel = lambda cs: [*cs, (104, 226, 29)]            # o canto do painel, que o Hough às vezes toma por círculo
+    destoa = lambda cs: [*cs, (104, 292, 12)]            # raio pequeno demais para o par: já derrubou a leitura
+    try:
+        for n, mudar in ((3, list), (2, list), (3, painel), (2, painel), (3, destoa)):
+            cv2.HoughCircles = com(mudar)
+            ys = [round(y) for _, y, _ in Leitor._circulos(tela(n))]
+            assert len(ys) == n and all(abs(y - 360 - 68 * k) <= 4 for k, y in enumerate(ys)), (n, mudar, ys)
+    finally:
+        cv2.HoughCircles = hough
+
+
 def testar_dicas(leitor):
     """Círculos recortados de prints do jogo (testes/dicas/<campo>-<valor>-<n>.png), lidos como no uso real."""
     banco, falhas = leitor.banco, []
@@ -173,7 +207,7 @@ def testar_dicas(leitor):
         campo, valor, _ = arq.stem.split("-")
         rec, certo = cv2.imread(str(arq)), (campo, int(valor) if valor.isdigit() else valor)
         d = ler(rec)
-        if (d.campo, d.valor) != certo or d.conf < leitor.nota_minima or campo == "clube" and d.alternativas:
+        if (d.campo, d.valor) != certo or d.conf < leitor.nota_minima or (campo == "clube" or valor in MATIZ) and d.alternativas:
             falhas.append(f"{arq.name}: leu {d.campo} {d.valor} {d.alternativas}, nota {d.conf:.3f}, 2º {d.segundo}")
         if campo != "clube":                             # bandeiras e cartas parecidas passam do corte por natureza
             continue
@@ -186,6 +220,19 @@ def testar_dicas(leitor):
             falhas.append(f"{arq.name}: sem o clube na base, aceitou {d.campo} {d.valor}, nota {d.conf:.3f}")
         for i, modelos in fora.items():
             banco.rgba[i] = modelos
+
+    # Ouro e bronze, com a arte da base: a cor separa os dois, mesmo com a carta ainda aparecendo; no meio do caminho, dúvida.
+    ouro, bronze = (cv2.imread(str(DADOS / "assets" / "tipos" / f"{t}.png"), cv2.IMREAD_UNCHANGED) for t in MATIZ)
+    meio = cv2.addWeighted(ouro, 0.5, bronze, 0.5, 0)
+    for arte, certo, opacidades in ((ouro, "rare_gold", (1.0, 0.8)), (bronze, "rare_bronze", (1.0, 0.8)), (meio, None, (1.0,))):
+        cor, alfa = banco._escalar(banco._normalizar(arte), 0.66)
+        h, w = cor.shape[:2]
+        for opacidade in opacidades:
+            rec = np.full((LADO, LADO, 3), (30, 8, 18), np.float32) * (1 - opacidade)
+            y, x = (LADO - h) // 2, (LADO - w) // 2
+            rec[y:y + h, x:x + w] += cor * opacidade
+            d = ler(rec.astype(np.uint8))
+            assert {d.valor, *d.alternativas} == ({certo} if certo else set(MATIZ)), (certo, opacidade, d)
     leitor._memo.clear()
     todas = [n[:2] for n in banco.identificar(cv2.imread(str(arquivos[0])), pre=len(banco))]
     assert len(todas) == len(set(todas)), "duas referências do mesmo clube viraram dois candidatos"
@@ -228,7 +275,12 @@ def testar_leitura():
         aj.leitor = SimpleNamespace(ler=lambda _: L)
         return aj.analisar(None)
 
-    from .painel import explicar, frase_avisos
+    from .painel import explicar, frase_avisos, nome_dica
+    franca = aj.rotulo("nacao", 18)
+    for v, alt in ((18, [215]), (215, [18])):            # bandeiras idênticas: um nome só, e a conta com os dois países
+        d = Dica("nacao", v, 0.9, (0, 0, 1), None, alt)
+        assert nome_dica(aj, d) == franca and M.prever("pac", 50, {"nacao": [v, *alt]}).n > M.prever("pac", 50, {"nacao": 18}).n
+    assert nome_dica(aj, Dica("nacao", 27, 0.9, (0, 0, 1), None, [83])).count(textos.t("ou")) == 1
     olise = [("tipo", "bundesliga_potm"), ("clube", 21), ("posicao", "RW")]
     c = aconselhar("phy", 78, olise)
     assert (c.veredito, c.certeza) == ("ABAIXO", True)
@@ -263,6 +315,7 @@ def main() -> int:
     testar_novidades()
     testar_rede()
     testar_firme()
+    testar_circulos()
     if (DADOS / "cartas.json").exists() or "--completo" in sys.argv:
         testar_leitura()
         print("tudo certo")

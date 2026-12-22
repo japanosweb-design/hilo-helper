@@ -37,7 +37,14 @@ NEUTRO = ("#e7e2f5", TINTA)
 CORES = {"ACIMA": ("#0b8a4b", "#ffffff"), "ABAIXO": ("#2459d6", "#ffffff"), "PULAR": ("#ffc23c", "#3a2600")}
 STATS = {"ovr": "Rating", "pac": "PAC", "sho": "SHO", "pas": "PAS", "dri": "DRI", "def": "DEF", "phy": "PHY"}   # como o jogo escreve
 SETA = {"ACIMA": "\u2191", "ABAIXO": "\u2193"}
+BANDEIRA_IGUAL = {215: 18}                          # a Nova Caledônia (1 carta) usa a mesma imagem da França (900 e tantas)
 PASTA_CAMPO = {"tipo": "tipos", "clube": "clubes", "liga": "ligas", "nacao": "nacoes"}
+
+
+def nome_dica(aj, d) -> str:
+    """O que foi lido e, em dúvida, a segunda opção. Bandeira igual aparece uma vez só; a conta segue com os dois países."""
+    valores = [BANDEIRA_IGUAL.get(v, v) if d.campo == "nacao" else v for v in (d.valor, *d.alternativas)]
+    return txt("ou").join(aj.rotulo(d.campo, v) for v in list(dict.fromkeys(valores))[:2])
 
 
 def explicar(c) -> str:
@@ -310,7 +317,7 @@ class Painel:
             elif campo == "posicao":
                 rotulo = txt("dica.posicao")
             else:
-                rotulo = txt("ou").join(aj.rotulo(campo, v) for v in [d.valor, *d.alternativas[:1]])
+                rotulo = nome_dica(aj, d)
             t.create_text(x, px(262), anchor="n", justify="center", tags="dica", font=self.f_dica,
                           fill=TINTA if conhecida and campo not in c.previsao.ignoradas else FRACO,
                           text=self._encurtar(rotulo, px(passo - 8)))

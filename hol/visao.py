@@ -33,6 +33,8 @@ ESCALAS = (0.46, 0.54, 0.62, 0.66, 0.70, 0.78, 0.86, 0.94)     # 0,66: o tamanho
 MARGEM_DUVIDA = 0.05                        # diferença de nota abaixo da qual dois modelos contam como empate
 PESO_SOBRA = 0.35                           # desconto pela fração do desenho que o modelo não cobre
 PESO_COR = 0.004                            # desconto por unidade de diferença média de cor (0-255)
+MATIZ = {"rare_gold": 47.0, "rare_bronze": 29.0}    # graus, no miolo da carta. Mesmo desenho: a nota quase empata sempre
+FOLGA_MATIZ = 4.0                           # tão perto do meio entre os dois matizes, a dúvida continua
 
 
 @dataclass
@@ -159,6 +161,25 @@ class BancoDicas:
             melhor = max(melhor, float(forma) - PESO_COR * float(dif) - PESO_SOBRA * sobra)
         return melhor
 
+    @staticmethod
+    def _ouro_ou_bronze(notas: list, limpo: np.ndarray, fundo: np.ndarray) -> list:
+        """Entre ouro e bronze quem decide é o matiz do miolo da carta: o outro sai do empate.
+        Sem o fundo na conta, a carta que ainda está aparecendo (meio transparente) dá o mesmo matiz."""
+        par = [n for n in notas if n[0] == "tipo" and n[1] in MATIZ]
+        if len(par) < 2 or par[0] != notas[0]:
+            return notas
+        m = slice(round(LADO * 0.38), round(LADO * 0.62))
+        b, g, r = limpo[m, m].mean(axis=(0, 1)) - fundo
+        if not r > g > b:                               # nem ouro nem bronze: fica a dúvida
+            return notas
+        desvio = 60.0 * (g - b) / (r - b) - sum(MATIZ.values()) / 2
+        if abs(desvio) < FOLGA_MATIZ:
+            return notas
+        certo = "rare_gold" if desvio > 0 else "rare_bronze"
+        nota = next(n[2] for n in par if n[1] == certo)
+        notas = [(c, v, min(n, nota - 2 * MARGEM_DUVIDA) if c == "tipo" and v in MATIZ and v != certo else n) for c, v, n in notas]
+        return sorted(notas, key=lambda t: -t[2])
+
     def _triagem(self, grupos: list, alvo: np.ndarray, fundo: np.ndarray, frente: np.ndarray) -> np.ndarray:
         """A mesma conta de _nota para todas as miniaturas de uma vez (multiplicação de matrizes
         no lugar de ~3.800 chamadas a matchTemplate). Devolve a melhor nota de cada item
@@ -213,7 +234,8 @@ class BancoDicas:
         notas = [(*self.itens[i], n) for i, n in zip(ordem, finas)]
         notas.sort(key=lambda t: -t[2])
         vistos = set()                                  # duas referências do mesmo clube contam uma vez, com a melhor nota
-        return [n for n in notas if not (n[:2] in vistos or vistos.add(n[:2]))]
+        notas = [n for n in notas if not (n[:2] in vistos or vistos.add(n[:2]))]
+        return self._ouro_ou_bronze(notas, limpo, fundo)
 
 
 # ------------------------------------------------------------------ leitor
@@ -465,30 +487,29 @@ class Leitor:
                         k = (o[1] - a[1]) / passo
                         if abs(k - round(k)) <= 0.13 and -3 <= round(k) <= 4 and 0.55 * r_par <= o[2] <= 1.3 * r_par:
                             membros[int(round(k))] = o
+                    if 0 not in membros:                # o raio do próprio `a` destoa do par
+                        continue
                     ks = sorted(membros)
-                    # mantém só o trecho contíguo (tolerando 1 falha) que contém k=0
+                    # só o trecho sem falhas que contém k=0. São no máximo 3 dicas: um par vizinho e mais um depois
+                    # de uma falha já seriam 4 lugares, e o que sobra é outra coisa (o canto do painel SKIPS)
                     trecho = [0]
                     for k in [k for k in ks if k > 0]:
-                        if k - trecho[-1] <= 2:
+                        if k - trecho[-1] == 1:
                             trecho.append(k)
                     for k in reversed([k for k in ks if k < 0]):
-                        if trecho[0] - k <= 2:
+                        if trecho[0] - k == 1:
                             trecho.insert(0, k)
                     pts = sum(membros[k][3] for k in trecho)
                     if len(trecho) >= 2 and pts > melhor_pts:
                         melhor_pts = pts
-                        melhor = (a, passo, trecho, [membros[k] for k in trecho])
-        if melhor is None or melhor_pts / len(melhor[3]) < 0.55:
+                        melhor = [membros[k] for k in trecho]
+        if melhor is None or melhor_pts / len(melhor) < 0.55:
             return []
-        a, passo, trecho, pontos = melhor
+        pontos = melhor
         raios = sorted(o[2] for o in pontos)
         r_ref = raios[len(raios) // 2]
         xm = float(np.median([o[0] for o in pontos]))
-        ys = []
-        for k in range(trecho[0], trecho[-1] + 1):          # preenche o círculo que tiver falhado no meio
-            achado = next((o for o, kk in zip(pontos, trecho) if kk == k), None)
-            ys.append(achado[1] if achado else a[1] + k * passo)
-        return [((xm + x0) / f, y / f, r_ref / f) for y in ys]
+        return [((xm + x0) / f, o[1] / f, r_ref / f) for o in pontos]
 
     @staticmethod
     def _recorte_dica(img: np.ndarray, circ: tuple) -> np.ndarray:
