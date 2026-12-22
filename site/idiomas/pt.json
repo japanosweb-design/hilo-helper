@@ -78,6 +78,9 @@
   "bug.formulario": "Relatar sem ter conta",
 
   "novidades.titulo": "Novidades",
+  "novidades.102.ouro": "Diferencia carta ouro de bronze, em vez de mostrar as duas.",
+  "novidades.102.circulos": "Não mostra mais dicas \"Não reconheci\" que não existiam no jogo.",
+  "novidades.102.franca": "A França aparece só com o nome dela. A Nova Caledônia tem a mesma bandeira e continua na conta.",
   "novidades.101.escudos": "Lê escudos que antes apareciam como \"Não reconheci\", como Everton, Leverkusen, Philadelphia e Derby County.",
   "novidades.101.lazio": "Reconhece a Lazio pelo escudo que o jogo mostra.",
   "novidades.101.alemao": "Agora também em alemão.",

@@ -78,6 +78,9 @@
   "bug.formulario": "Report without an account",
 
   "novidades.titulo": "What's new",
+  "novidades.102.ouro": "Tells gold cards from bronze instead of showing \"Gold or Bronze\".",
+  "novidades.102.circulos": "No longer shows extra \"Not recognized\" clues that weren't in the game.",
+  "novidades.102.franca": "France shows as just \"France\". New Caledonia has the same flag and is still counted.",
   "novidades.101.escudos": "Reads crests that used to show as \"Not recognized\", such as Everton, Leverkusen, Philadelphia and Derby County.",
   "novidades.101.lazio": "Recognizes Lazio by the crest the game shows.",
   "novidades.101.alemao": "Now in German too.",

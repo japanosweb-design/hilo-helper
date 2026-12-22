@@ -78,6 +78,9 @@
   "bug.formulario": "Informar sin cuenta",
 
   "novidades.titulo": "Novedades",
+  "novidades.102.ouro": "Distingue las cartas de oro de las de bronce, en vez de mostrar las dos.",
+  "novidades.102.circulos": "Ya no muestra pistas \"No reconocida\" que no estaban en el juego.",
+  "novidades.102.franca": "Francia aparece solo con su nombre. Nueva Caledonia tiene la misma bandera y se sigue contando.",
   "novidades.101.escudos": "Lee escudos que antes aparecían como \"No reconocida\", como Everton, Leverkusen, Philadelphia y Derby County.",
   "novidades.101.lazio": "Reconoce a la Lazio por el escudo que muestra el juego.",
   "novidades.101.alemao": "Ahora también en alemán.",
