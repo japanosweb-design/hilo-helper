@@ -22,15 +22,19 @@ PERGUNTA = {"RATING": "ovr", "OVERALL": "ovr", "OVR": "ovr", "GERAL": "ovr", "NO
             "PAC": "pac", "SHO": "sho", "PAS": "pas", "DRI": "dri", "DEF": "def", "PHY": "phy",
             "PACE": "pac", "SHOOTING": "sho", "PASSING": "pas", "DRIBBLING": "dri",
             "DEFENDING": "def", "DEFENSE": "def", "PHYSICAL": "phy", "PHYSICALITY": "phy"}
+# Escudos que a base traz diferentes do jogo, recortados de prints. Vêm com o app: trocar o pacote de cartas não os apaga.
+REFERENCIAS = Path(__file__).parent / "referencias"
 PASTAS = {"tipos": "tipo", "clubes": "clube", "ligas": "liga", "nacoes": "nacao"}
 
 LADO = 96                                   # tamanho canônico do recorte de uma dica
 LADO_MINI = 32                              # tamanho da miniatura usada na triagem
 ESCALAS_MINI = (0.50, 0.64, 0.78, 0.92)
-ESCALAS = (0.46, 0.54, 0.62, 0.70, 0.78, 0.86, 0.94)
+ESCALAS = (0.46, 0.54, 0.62, 0.66, 0.70, 0.78, 0.86, 0.94)     # 0,66: o tamanho em que o jogo desenha os escudos
 MARGEM_DUVIDA = 0.05                        # diferença de nota abaixo da qual dois modelos contam como empate
 PESO_SOBRA = 0.35                           # desconto pela fração do desenho que o modelo não cobre
 PESO_COR = 0.004                            # desconto por unidade de diferença média de cor (0-255)
+MATIZ = {"rare_gold": 47.0, "rare_bronze": 29.0}    # graus, no miolo da carta. Mesmo desenho: a nota quase empata sempre
+FOLGA_MATIZ = 4.0                           # tão perto do meio entre os dois matizes, a dúvida continua
 
 
 @dataclass
@@ -73,7 +77,11 @@ class Leitura:
     pos: str | None = None
     stats: dict = field(default_factory=dict)
     dicas: list = field(default_factory=list)
-    sequencia: int | None = None           # WIN STREAK, se lido
+    sequencia: int | None = None           # STREAK, se lido
+    pontos: int | None = None              # CURRENT POINTS, se lido
+    pulos: int | None = None               # bolinhas acesas do painel SKIPS, se ele apareceu
+    recorde: int | None = None             # BEST STREAK do menu ou PERSONAL BEST do fim, se lido
+    resultado: bool = False                # tela RESULTS: a run acabou e os pontos foram creditados
     caixas: list = field(default_factory=list)
     recorte: tuple = (0, 0, 0, 0)          # x0,y0,x1,y1 da área útil dentro do frame
     largura: int = 0                       # largura (px) da área útil: abaixo de ~450 a leitura fica frágil
@@ -93,7 +101,7 @@ class BancoDicas:
         grupos = {}              # miniaturas empilhadas por tamanho, para a triagem em bloco
         pasta = Path(pasta)
         for sub, campo in PASTAS.items():
-            for arq in sorted((pasta / sub).glob("*.png")):
+            for arq in [*sorted((pasta / sub).glob("*.png")), *sorted((REFERENCIAS / sub).glob("*.png"))]:
                 img = cv2.imread(str(arq), cv2.IMREAD_UNCHANGED)
                 if img is None:
                     continue
@@ -157,6 +165,25 @@ class BancoDicas:
             melhor = max(melhor, float(forma) - PESO_COR * float(dif) - PESO_SOBRA * sobra)
         return melhor
 
+    @staticmethod
+    def _ouro_ou_bronze(notas: list, limpo: np.ndarray, fundo: np.ndarray) -> list:
+        """Entre ouro e bronze quem decide é o matiz do miolo da carta: o outro sai do empate.
+        Sem o fundo na conta, a carta que ainda está aparecendo (meio transparente) dá o mesmo matiz."""
+        par = [n for n in notas if n[0] == "tipo" and n[1] in MATIZ]
+        if len(par) < 2 or par[0] != notas[0]:
+            return notas
+        m = slice(round(LADO * 0.38), round(LADO * 0.62))
+        b, g, r = limpo[m, m].mean(axis=(0, 1)) - fundo
+        if not r > g > b:                               # nem ouro nem bronze: fica a dúvida
+            return notas
+        desvio = 60.0 * (g - b) / (r - b) - sum(MATIZ.values()) / 2
+        if abs(desvio) < FOLGA_MATIZ:
+            return notas
+        certo = "rare_gold" if desvio > 0 else "rare_bronze"
+        nota = next(n[2] for n in par if n[1] == certo)
+        notas = [(c, v, min(n, nota - 2 * MARGEM_DUVIDA) if c == "tipo" and v in MATIZ and v != certo else n) for c, v, n in notas]
+        return sorted(notas, key=lambda t: -t[2])
+
     def _triagem(self, grupos: list, alvo: np.ndarray, fundo: np.ndarray, frente: np.ndarray) -> np.ndarray:
         """A mesma conta de _nota para todas as miniaturas de uma vez (multiplicação de matrizes
         no lugar de ~3.800 chamadas a matchTemplate). Devolve a melhor nota de cada item
@@ -210,7 +237,9 @@ class BancoDicas:
         finas = self._pool.map(lambda i: self._nota(limpo, self.rgba[i], fundo, frente), ordem)
         notas = [(*self.itens[i], n) for i, n in zip(ordem, finas)]
         notas.sort(key=lambda t: -t[2])
-        return notas
+        vistos = set()                                  # duas referências do mesmo clube contam uma vez, com a melhor nota
+        notas = [n for n in notas if not (n[:2] in vistos or vistos.add(n[:2]))]
+        return self._ouro_ou_bronze(notas, limpo, fundo)
 
 
 # ------------------------------------------------------------------ leitor
@@ -352,11 +381,55 @@ class Leitor:
         linha.sort(key=lambda t: -len(t[1]))
         ref = linha[0][0]
         grupo = [(c, p) for c, p in linha if abs(c.cy - ref.cy) < ref.h * 0.8]
-        total = sum(len(p) for _, p in grupo)
+        # Duas cartas na tela repetem rótulo. Sem repetição é uma só, mesmo que a soma passe de 6: a linha lida pela metade
+        # ("DRI9DEF PHY") conta como inteira e se somaria aos outros pedaços, e a rodada toda pareceria revelação.
+        lidos = [r for c, _ in grupo for r in re.findall(r"PAC|SHO|PAS|DRI|DEF|PHY", re.sub(r"[^A-Z]", "", c.texto.upper()))]
+        total = sum(len(p) for _, p in grupo) if len(lidos) > len(set(lidos)) else 6
         x0 = min(c.x0 for c, _ in grupo); x1 = max(c.x1 for c, _ in grupo)
         y0 = min(c.y0 for c, _ in grupo); y1 = max(c.y1 for c, _ in grupo)
         return {"x0": x0, "x1": x1, "y0": y0, "y1": y1, "h": ref.h, "n": total,
                 "caixas": [c for c, _ in grupo]}
+
+    @staticmethod
+    def _placar(caixas: list) -> tuple:
+        """(sequência, pontos, é a tela RESULTS), cada número None se não lido. Ignora BEST/AVERAGE/WIN STREAK, do menu e do fim."""
+        def embaixo(rotulo, numero):
+            for c in caixas:
+                if re.sub(r"[^A-Z]", "", c.texto.upper()) == rotulo:
+                    emb = [(o.cy, m[1]) for o in caixas if o is not c and (m := re.fullmatch(numero, o.texto))
+                           and 0 < o.cy - c.cy < c.h * 3.5 and abs(o.cx - c.cx) < c.w * 0.7]
+                    if emb:
+                        return int(re.sub(r"\D", "", min(emb)[1]))
+        rotulos = {re.sub(r"[^A-Z]", "", c.texto.upper()) for c in caixas}
+        return (embaixo("STREAK", r"(\d{1,4})"), embaixo("CURRENTPOINTS", r"\D{0,2}(\d{1,3}(?:[.,]?\d{3})*)"),
+                "RESULTS" in rotulos and bool(rotulos & {"WINSTREAK", "PERSONALBEST", "LTMPOINTS"}))      # entram um a um
+
+    @staticmethod
+    def _recorde(caixas: list) -> int | None:
+        """BEST STREAK tem o número embaixo; PERSONAL BEST, ao lado."""
+        for c in caixas:
+            rotulo = re.sub(r"[^A-Z]", "", c.texto.upper())
+            for o in caixas:
+                if re.fullmatch(r"\d{1,4}", o.texto) and (
+                        rotulo == "BESTSTREAK" and 0 < o.cy - c.cy < c.h * 3.5 and abs(o.cx - c.cx) < c.w * 0.7
+                        or rotulo == "PERSONALBEST" and abs(o.cy - c.cy) < c.h and 0 < o.x0 - c.x1 < c.w):
+                    return int(o.texto)
+        return None
+
+    @staticmethod
+    def _pulos(img: np.ndarray, caixas: list) -> int | None:
+        """Conta as bolinhas acesas (laranja) logo abaixo da palavra SKIPS."""
+        c = next((c for c in caixas if re.sub(r"[^A-Z]", "", c.texto.upper()) == "SKIPS"), None)
+        if c is None:
+            return None
+        rec = img[int(c.y1):int(c.y1 + c.h * 1.7), int(max(0, c.cx - c.w * 0.7)):int(c.cx + c.w * 0.8)]
+        if rec.size == 0:
+            return None
+        hsv = cv2.cvtColor(rec, cv2.COLOR_BGR2HSV)
+        aceso = cv2.inRange(hsv, (8, 130, 170), (30, 255, 255))
+        _, _, est, _ = cv2.connectedComponentsWithStats(aceso)
+        minimo = (c.w * 0.13) ** 2
+        return min(3, sum(1 for _, _, w, h, area in est[1:] if area >= minimo and 0.6 < w / h < 1.6))
 
     @staticmethod
     def _pergunta(caixas: list, rot) -> str | None:
@@ -462,30 +535,29 @@ class Leitor:
                         k = (o[1] - a[1]) / passo
                         if abs(k - round(k)) <= 0.13 and -3 <= round(k) <= 4 and 0.55 * r_par <= o[2] <= 1.3 * r_par:
                             membros[int(round(k))] = o
+                    if 0 not in membros:                # o raio do próprio `a` destoa do par
+                        continue
                     ks = sorted(membros)
-                    # mantém só o trecho contíguo (tolerando 1 falha) que contém k=0
+                    # só o trecho sem falhas que contém k=0. São no máximo 3 dicas: um par vizinho e mais um depois
+                    # de uma falha já seriam 4 lugares, e o que sobra é outra coisa (o canto do painel SKIPS)
                     trecho = [0]
                     for k in [k for k in ks if k > 0]:
-                        if k - trecho[-1] <= 2:
+                        if k - trecho[-1] == 1:
                             trecho.append(k)
                     for k in reversed([k for k in ks if k < 0]):
-                        if trecho[0] - k <= 2:
+                        if trecho[0] - k == 1:
                             trecho.insert(0, k)
                     pts = sum(membros[k][3] for k in trecho)
                     if len(trecho) >= 2 and pts > melhor_pts:
                         melhor_pts = pts
-                        melhor = (a, passo, trecho, [membros[k] for k in trecho])
-        if melhor is None or melhor_pts / len(melhor[3]) < 0.55:
+                        melhor = [membros[k] for k in trecho]
+        if melhor is None or melhor_pts / len(melhor) < 0.55:
             return []
-        a, passo, trecho, pontos = melhor
+        pontos = melhor
         raios = sorted(o[2] for o in pontos)
         r_ref = raios[len(raios) // 2]
         xm = float(np.median([o[0] for o in pontos]))
-        ys = []
-        for k in range(trecho[0], trecho[-1] + 1):          # preenche o círculo que tiver falhado no meio
-            achado = next((o for o, kk in zip(pontos, trecho) if kk == k), None)
-            ys.append(achado[1] if achado else a[1] + k * passo)
-        return [((xm + x0) / f, y / f, r_ref / f) for y in ys]
+        return [((xm + x0) / f, o[1] / f, r_ref / f) for o in pontos]
 
     @staticmethod
     def _recorte_dica(img: np.ndarray, circ: tuple) -> np.ndarray:
@@ -561,12 +633,8 @@ class Leitor:
             L.motivo = "procurando"
             return L
 
-        for c in caixas:                      # sequência (opcional)
-            if "STREAK" in c.texto.upper():
-                emb = [o for o in caixas if o is not c and re.fullmatch(r"\d{1,4}", o.texto)
-                       and 0 < o.cy - c.cy < c.h * 3.5 and abs(o.cx - c.cx) < c.w * 0.7]
-                if emb:
-                    L.sequencia = int(min(emb, key=lambda o: o.cy).texto)
+        L.sequencia, L.pontos, L.resultado = self._placar(caixas)
+        L.recorde, L.pulos = self._recorde(caixas), self._pulos(img, caixas)
 
         rot = self._linha_rotulos(caixas)
         L.stat = self._pergunta(caixas, rot)

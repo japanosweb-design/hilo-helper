@@ -4,6 +4,7 @@ Uso:
   python -m hol                          abre a janelinha e acompanha o celular espelhado
   python -m hol --imagem print.png       analisa uma imagem salva (teste/calibração)
   python -m hol --listar-janelas         mostra os títulos das janelas abertas
+  python -m hol --gravar                 desenvolvimento: também salva telas e leituras em debug/
 """
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ import cv2
 import numpy as np
 
 from . import VERSAO, captura, rede
-from .motor import Motor, PESOS_PADRAO, Previsao
+from .motor import Motor, PESOS_PADRAO, Previsao, sem_acento
 from .pastas import DADOS, REGISTROS, USUARIO, ler_preferencias
 from .visao import BancoDicas, Leitor, Leitura, desenhar
 
@@ -55,6 +56,27 @@ def carregar_config(caminho: Path) -> dict:
 
 
 @dataclass
+class Fim:
+    """Uma run que terminou."""
+    sequencia: int
+    pontos: int
+    recorde: int | None = None         # o que o jogo mostra, já contando esta run
+    novo_recorde: bool = False
+    carta: Leitura | None = None       # a carta que encerrou a run
+    resposta: Conselho | None = None   # o que o app disse nessa rodada
+    nome: str = ""
+    stat: str = ""
+    valor: int | None = None
+    chance: float | None = None        # quanto ela pesava entre as possíveis; None se estava fora delas
+    app_certo: bool = False            # o lado indicado era o certo
+    certezas: int = 0                  # respostas de um lado só (verde ou azul)
+    riscos: int = 0                    # rodadas divididas em que a run seguiu
+    pulos: int = 0
+    sufoco: float | None = None        # a menor chance que o lado que saiu tinha, entre os riscos vencidos
+    segundos: float = 0.0
+
+
+@dataclass
 class Conselho:
     """O que a leitura concluiu. Nada aqui é texto de tela: status e avisos são chaves de hol/idiomas/."""
     pronto: bool = False
@@ -66,6 +88,7 @@ class Conselho:
     avisos: list = field(default_factory=list)     # [(chave, {valores})]
     status: str = ""                   # código de "estado.<status>"
     recado: tuple | None = None        # (chave, {valores}) passageiro; não mexe no resto da tela
+    fim: Fim | None = None             # uma run terminou; não mexe no resto
     assinatura: tuple = ()
     leitura: Leitura | None = None
     previsao: Previsao | None = None
@@ -141,10 +164,154 @@ class Ajudante:
                         assinatura=L.assinatura(), leitura=L, previsao=prev)
 
 
+    def explicar_fim(self, f: Fim) -> Fim:
+        """Completa o fim da run com a carta que a encerrou e a chance que ela tinha."""
+        L, c = f.carta, f.resposta
+        if L is None:
+            return f
+        i = self.motor.identificar(L.nome, L.ovr, L.pos, L.stats or None)
+        f.nome = self.motor.nome[i] if i is not None else L.nome or ""
+        if c is None or i is None:
+            return f
+        f.stat, f.valor = c.previsao.stat, int(self.motor.val[c.previsao.stat][i])
+        f.chance = self.motor.chance_da_carta(c.previsao, i)
+        f.app_certo = (f.valor > c.previsao.atual) == (c.lado == "ACIMA")
+        return f
+
+
 def resumo(c: Conselho) -> str:
     if c.veredito == "PULAR":
         return f"PULAR (pende para {c.lado}, {c.confianca * 100:.0f}%)"
     return f"{c.lado}  {'certeza' if c.certeza else f'{c.confianca * 100:.0f}%'}"
+
+
+class Runs:
+    """registros/runs.csv: os números de cada run terminada. Só a tela RESULTS conta: sair no meio perde os pontos."""
+
+    COLUNAS = {"quando": datetime.fromisoformat, "sequencia": int, "pontos": int, "certezas": int, "riscos": int, "pulos": int,
+               "sufoco": float, "segundos": float, "estimado": int}        # estimado: pontos calculados pela sequência
+
+    def __init__(self, arq: Path):
+        self.arq, self.ultima = arq, None
+        self.fim = None                    # run já gravada, esperando a tela mostrar o recorde
+        self.recorde = self.resposta = self.carta = self.pergunta = None
+        self.respostas = []                # uma por rodada da run em andamento
+        self.inicio = 0.0
+
+    def ver(self, L: Leitura, resposta: Conselho | None = None) -> Fim | None:
+        """Recebe cada leitura e a resposta na tela; devolve a run que acabou de terminar."""
+        self.recorde = L.recorde if L.recorde is not None else self.recorde
+        if L.resultado and self.ultima:
+            self.fim = Fim(*self.ultima, carta=self.carta, resposta=self._da_rodada(), **self._stats(self.ultima[0]))
+            self.respostas = []
+            antes = self.melhor()
+            self.ultima = self.carta = self.resposta = self.pergunta = None
+            try:
+                self._gravar(self.fim)
+            except OSError as e:           # arquivo aberto no Excel, por exemplo: o resumo aparece mesmo assim
+                log.error("não gravei a run em runs.csv: %s | %s", e, self._linha(self.fim))
+            self.fim.novo_recorde = self.fim.sequencia > antes     # falta conferir com o recorde do jogo
+        if self.fim:
+            if L.resultado and L.recorde is None:
+                return None                # a tela ainda está entrando
+            fim, self.fim = self.fim, None
+            # sem saber o recorde do jogo não dá para comemorar: o histórico do app pode ser mais curto
+            fim.novo_recorde &= self.recorde is not None and fim.sequencia >= self.recorde
+            fim.recorde = None if self.recorde is None else max(self.recorde, fim.sequencia)
+            return fim
+        if L.resultado:
+            return None
+        if L.sequencia is not None and L.pontos is not None:
+            self.ultima = (L.sequencia, L.pontos)
+        if resposta is not None and resposta is not self.resposta:
+            self.resposta, self.carta = resposta, None
+            self._anotar(resposta)
+        if L.ok:
+            self.pergunta = L
+        elif L.motivo == "sem_pergunta" and L.nome:     # entre as rodadas só a carta que acabou de sair fica na tela
+            self.carta = L
+        return None
+
+    @staticmethod
+    def _rodada(L: Leitura) -> tuple:
+        return L.sequencia, L.stat, sem_acento(L.nome or "").replace(" ", "")
+
+    def _anotar(self, c: Conselho):
+        L = c.leitura
+        if L.sequencia is None:
+            return
+        if self.respostas and L.sequencia < self.respostas[-1].leitura.sequencia:       # saiu no meio e começou outra
+            self.respostas = []
+        if not self.respostas:
+            self.inicio = time.monotonic()
+        elif self._rodada(self.respostas[-1].leitura) == self._rodada(L):               # mesma rodada, relida
+            self.respostas.pop()
+        self.respostas.append(c)
+
+    def _stats(self, sequencia: int) -> dict:
+        """Números da run. O que aconteceu em cada rodada sai da seguinte: sequência maior é acerto; igual, pulo."""
+        certezas = riscos = pulos = 0
+        sufoco = None
+        for c, d in zip(self.respostas, [*self.respostas[1:], None]):
+            seq, depois = c.leitura.sequencia, d.leitura.sequencia if d else sequencia
+            certezas += c.veredito != "PULAR"
+            pulos += d is not None and depois == seq
+            if c.veredito != "PULAR" or depois <= seq:
+                continue
+            riscos += 1
+            stat = c.previsao.stat
+            valor = (d.leitura.ovr if stat == "ovr" else d.leitura.stats.get(stat)) if d and depois == seq + 1 else None
+            if valor is not None and valor != c.previsao.atual:
+                chance = c.confianca if (valor > c.previsao.atual) == (c.lado == "ACIMA") else 1 - c.confianca
+                sufoco = chance if sufoco is None else min(sufoco, chance)
+        return dict(certezas=certezas, riscos=riscos, pulos=pulos, sufoco=sufoco,
+                    segundos=time.monotonic() - self.inicio if self.respostas else 0.0)
+
+    def _da_rodada(self) -> Conselho | None:
+        """A resposta mostrada, se foi mesmo para a última pergunta: o app pode não ter respondido a tempo."""
+        c = self.resposta
+        return c if c and self.pergunta and self._rodada(c.leitura) == self._rodada(self.pergunta) else None
+
+    @staticmethod
+    def _linha(fim: Fim) -> list:
+        return [datetime.now().isoformat(timespec="seconds"), fim.sequencia, fim.pontos, fim.certezas, fim.riscos, fim.pulos,
+                "" if fim.sufoco is None else round(fim.sufoco, 3), round(fim.segundos), ""]
+
+    def _gravar(self, fim: Fim):
+        self.arq.parent.mkdir(parents=True, exist_ok=True)
+        cabecalho, antigas = list(self.COLUNAS), None
+        if self.arq.exists():
+            with self.arq.open(encoding="utf-8", newline="") as f:
+                antigas = list(csv.reader(f, delimiter=";"))
+        if antigas and antigas[0] == cabecalho:
+            with self.arq.open("a", newline="", encoding="utf-8") as f:
+                csv.writer(f, delimiter=";").writerow(self._linha(fim))
+            return
+        # arquivo novo, ou de antes de existirem as colunas do fim: reescreve inteiro, sem perder nada
+        temp = self.arq.with_suffix(".tmp")
+        with temp.open("w", newline="", encoding="utf-8") as f:
+            csv.writer(f, delimiter=";").writerows([cabecalho, *(antigas or [])[1:], self._linha(fim)])
+        temp.replace(self.arq)
+
+    def historico(self) -> list:
+        """Uma por run, da mais antiga para a mais nova. Coluna que não existia na época vem None; linha estragada fica de fora."""
+        try:
+            with self.arq.open(encoding="utf-8", newline="") as f:
+                linhas = list(csv.DictReader(f, delimiter=";"))
+        except (OSError, ValueError, csv.Error):
+            return []
+        runs = []
+        for linha in linhas:
+            try:
+                r = {k: tipo(linha[k]) if linha.get(k) else None for k, tipo in self.COLUNAS.items()}
+            except ValueError:
+                continue
+            if None not in (r["quando"], r["sequencia"], r["pontos"]):
+                runs.append(r)
+        return runs
+
+    def melhor(self) -> int:
+        return max((r["sequencia"] for r in self.historico()), default=0)
 
 
 class Firme:
@@ -260,6 +427,8 @@ class Laco(threading.Thread):
         self.metodo = ""
         self.rodando = True
         self.pedir_cartas = False
+        self.runs = Runs(REGISTROS / "runs.csv")
+        self.gravador = None                           # só com --gravar
 
     def usar_janela(self, titulo: str):
         """Passa a acompanhar a janela escolhida no tutorial."""
@@ -323,6 +492,8 @@ class Laco(threading.Thread):
             return
         log.info("pronto em %.1f s: %d cartas, %d imagens, base de %s", time.time() - t0, len(self.aj.motor),
                  len(self.aj.leitor.banco), self.aj.motor.meta.get("gerado_em", "?"))
+        if self.gravador:
+            self.gravador.cabecalho(self.cfg, self.aj.motor.meta)
         self._dizer(Conselho(status="procurando"))
         intervalo = max(0.05, self.cfg["captura"].get("intervalo_ms", 80) / 1000)
         cap = None
@@ -372,6 +543,7 @@ class Laco(threading.Thread):
                     log.exception("erro na leitura")
                 c = Conselho(status="erro_leitura")
             self.tempo_leitura = time.time() - t0
+            lido, antes = c, mostrada
             if c.pronto:
                 c = firme.ler(c, t0, parada)
                 reler_em = firme.reler(time.time())
@@ -388,6 +560,10 @@ class Laco(threading.Thread):
                              [(d.campo, d.valor, round(float(d.conf), 2), d.segundo) for d in c.leitura.dicas],
                              self.tempo_leitura, f" | avisos: {c.avisos}" if c.avisos else "")
                     if not demo:                      # a demo não entra no histórico do usuário
+                        for d in c.leitura.dicas:
+                            if d.campo == "desconhecida" and d.segundo:
+                                campo, valor, nota = d.segundo
+                                rede.anotar_desconhecida(campo, valor, self.aj.rotulo(campo, valor), nota, self.aj.leitor.nota_minima)
                         self._registrar(REGISTROS / "rodadas.csv", c, self.tempo_leitura, self.metodo)
             else:
                 firme, mostrada = Firme(), None
@@ -395,6 +571,22 @@ class Laco(threading.Thread):
                 if c.status != ultimo_status:
                     ultimo_status = c.status
                     self._dizer(c)
+            if lido and lido.leitura and not demo:
+                try:
+                    if fim := self.runs.ver(lido.leitura, mostrada):
+                        fim = self.aj.explicar_fim(fim)
+                        log.info("run terminada: sequência %d, %d pontos, recorde %s%s | %s, %s %s, chance %s", fim.sequencia, fim.pontos,
+                                 fim.recorde, " (novo)" if fim.novo_recorde else "", fim.nome, fim.stat, fim.valor, fim.chance)
+                        self.fila.put(Conselho(fim=fim))
+                except Exception:              # o resumo nunca derruba a leitura
+                    log.exception("erro no resumo da run")
+            if self.gravador and not demo:
+                nova = mostrada is not None and mostrada is not antes
+                try:
+                    self.gravador.quadro(frame, mostrada if nova else lido,
+                                         "" if mostrada else lido.status or "lendo_dicas", nova, self.tempo_leitura)
+                except Exception:              # a gravação nunca derruba a partida
+                    log.exception("erro na gravação")
 
     @staticmethod
     def _registrar(arq: Path, c: Conselho, tempo: float = 0.0, metodo: str = ""):
@@ -423,6 +615,7 @@ def main(argv=None) -> int:
     ap.add_argument("--dados", type=Path, default=DADOS, help="pasta com cartas.json e assets/")
     ap.add_argument("--titulo", default="", help="trecho do título da janela do celular")
     ap.add_argument("--segundos", type=float, default=0.0, help="fecha sozinho depois desse tempo (para testes)")
+    ap.add_argument("--gravar", action="store_true", help="desenvolvimento: salva telas e leituras em debug/ para análise")
     a = ap.parse_args(argv)
 
     for fluxo in (sys.stdout, sys.stderr):
@@ -447,8 +640,16 @@ def main(argv=None) -> int:
         laco.usar_janela(titulo)
     painel = Painel(laco, a.segundos)
     painel.raiz.report_callback_exception = lambda *e: log.error("erro na janelinha", exc_info=e)
+    if a.gravar:
+        from .gravador import Gravador
+        laco.gravador = Gravador()
+        painel.raiz.title("HiLo Helper (gravando)")
+        print("gravando em", laco.gravador.pasta)
     laco.start()
     painel.raiz.mainloop()
+    if laco.gravador:
+        laco.join(5)                   # termina a leitura em andamento antes de fechar o arquivo
+        laco.gravador.fechar()
     return 0
 
 

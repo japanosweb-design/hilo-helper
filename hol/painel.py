@@ -9,6 +9,7 @@ import ctypes
 import logging
 import math
 import queue
+import random
 import sys
 import threading
 import time
@@ -21,6 +22,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageStat, ImageTk
 from . import VERSAO, rede, textos
 from .pastas import PROJETO, gravar_preferencias, ler_preferencias
 from .textos import t as txt, tn as txtn
+from .visao import REFERENCIAS
 
 log = logging.getLogger("hol")
 LARG, ALT = 400, 376                                # em px a 100%; tudo é multiplicado pela escala da tela
@@ -35,8 +37,19 @@ CAFE, CAFE_TINTA = "#ffdd00", "#0d0c22"              # cores do Buy Me a Coffee
 NEUTRO = ("#e7e2f5", TINTA)
 CORES = {"ACIMA": ("#0b8a4b", "#ffffff"), "ABAIXO": ("#2459d6", "#ffffff"), "PULAR": ("#ffc23c", "#3a2600")}
 STATS = {"ovr": "Rating", "pac": "PAC", "sho": "SHO", "pas": "PAS", "dri": "DRI", "def": "DEF", "phy": "PHY"}   # como o jogo escreve
+FIM, FIM_BOM = ("#3b2a78", "#ffffff"), ("#6b2be0", "#ffffff")     # fim de run; boa: com estrela e confete
+CONFETE = ("#ffc23c", "#ffffff", "#19c37d", "#5b9bff", "#ff6fb1")
+MARCO = 50                                          # a cada 50 acertos seguidos, um aplauso
+SEGURA_RESUMO = {"procurando", "sem_pergunta", "lendo_dicas", "revelando", "sem_numero"}     # estados que não apagam o resumo
 SETA = {"ACIMA": "\u2191", "ABAIXO": "\u2193"}
+BANDEIRA_IGUAL = {215: 18}                          # a Nova Caledônia (1 carta) usa a mesma imagem da França (900 e tantas)
 PASTA_CAMPO = {"tipo": "tipos", "clube": "clubes", "liga": "ligas", "nacao": "nacoes"}
+
+
+def nome_dica(aj, d) -> str:
+    """O que foi lido e, em dúvida, a segunda opção. Bandeira igual aparece uma vez só; a conta segue com os dois países."""
+    valores = [BANDEIRA_IGUAL.get(v, v) if d.campo == "nacao" else v for v in (d.valor, *d.alternativas)]
+    return txt("ou").join(aj.rotulo(d.campo, v) for v in list(dict.fromkeys(valores))[:2])
 
 
 def explicar(c) -> str:
@@ -55,7 +68,46 @@ def explicar(c) -> str:
         motivo = txt(f"frase.parte.{c.lado}", a=a_favor, n=p.n)
     else:                                      # a conta pesa as cartas: a maioria pode estar do outro lado
         motivo = txtn("frase.possiveis", p.n)
-    return motivo + "\n" + txt("frase.pular", lado=txt(f"palavra.{c.lado}"))
+    pulos, lado = c.leitura.pulos, txt(f"palavra.{c.lado}")
+    if pulos:
+        return motivo + "\n" + txtn("frase.usar_pulo", pulos)
+    return motivo + "\n" + txt("frase.pular" if pulos is None else "frase.arriscar", lado=lado)
+
+
+def milhar(n: int) -> str:
+    return f"{n:,}".replace(",", txt("milhar"))
+
+
+def titulo_fim(f) -> str:
+    return txt("fim.recorde" if f.novo_recorde else "fim.otima" if f.sequencia >= 100 else "fim.boa" if f.sequencia >= MARCO else "fim.titulo")
+
+
+def duracao(s: float) -> str:
+    m = round(s / 60)
+    return f"{round(s)} s" if s < 60 else f"{m} min" if m < 60 else f"{m // 60} h {m % 60:02d}"
+
+
+def frase_fim(f) -> str:
+    """Quanto faltou para o recorde e o acerto mais improvável da run."""
+    falta = (f.recorde or 0) - f.sequencia
+    linhas = [txt("fim.melhor") if f.novo_recorde else txt("fim.falta", n=falta) if falta > 0 else ""]
+    if f.sufoco is not None:
+        linhas.append(txt("fim.sufoco", chance=max(1, round(f.sufoco * 100))))
+    return "\n".join(x for x in linhas if x)
+
+
+def explicar_carta(f) -> str:
+    """A carta que encerrou a run e a chance que ela tinha."""
+    if not f.nome:
+        return ""
+    if f.valor is None:
+        return txt("fim.carta", nome=f.nome)
+    dados = dict(nome=f.nome, valor=f.valor, stat=STATS[f.stat])
+    if f.app_certo:
+        return txt("fim.carta.app_certo", **dados)
+    if f.chance is None:
+        return txt("fim.carta.fora", **dados)
+    return txt("fim.carta.chance", chance=max(1, round(f.chance * 100)), **dados)
 
 
 def frase_avisos(avisos: list) -> str:
@@ -111,12 +163,14 @@ class Painel:
         self.cor = NEUTRO[0]
         self.atual = None                   # o que está na tela, para não repetir a animação à toa
         self.recado_ate = 0.0
+        self.resumo = None                  # fim de run na tela
+        self.marco = 0                      # última sequência aplaudida
         self.esperando = True
         self.status = "carregando"
         self.tarefas = queue.Queue()        # o que as threads de rede pedem para a janela fazer
         self.programa = None                # versão nova encontrada
         self.baixando = False
-        self.tutorial = self.demo = None    # janelas auxiliares abertas
+        self.tutorial = self.demo = self.estatisticas = None    # janelas auxiliares abertas
 
         self._montar()
         self._status(self.status)
@@ -160,6 +214,9 @@ class Painel:
             d.polygon([(x * e, y * e) for x, y in ((16, 31), (28, 18), (4, 18))], fill=CORES["ABAIXO"][0]))))
 
         # setas: brancas sobre verde/azul, escuras sobre amarelo
+        self._imagem("estrela", 64, 64, lambda d, e: d.polygon(
+            [((32 + r * math.sin(k * math.pi / 5)) * e, (34 - r * math.cos(k * math.pi / 5)) * e)
+             for k in range(10) for r in (29 if k % 2 == 0 else 13,)], fill=CORES["PULAR"][0]))
         cima = [(32, 8), (56, 34), (42, 34), (42, 56), (22, 56), (22, 34), (8, 34)]
         def seta(pontos, cor):
             def pintar(d, e):
@@ -168,7 +225,10 @@ class Painel:
                 d.line(p + p[:2], fill=cor, width=round(7 * e), joint="curve")      # cantos arredondados
             return pintar
         self._imagem("ACIMA", 64, 64, seta(cima, CORES["ACIMA"][1]))
-        self._imagem("ABAIXO", 64, 64, seta([(x, 64 - y) for x, y in cima], CORES["ABAIXO"][1]))
+        baixo = [(x, 64 - y) for x, y in cima]
+        self._imagem("ABAIXO", 64, 64, seta(baixo, CORES["ABAIXO"][1]))
+        self._imagem("arriscar.ACIMA", 64, 64, seta(cima, CORES["PULAR"][1]))
+        self._imagem("arriscar.ABAIXO", 64, 64, seta(baixo, CORES["PULAR"][1]))
         def pular(d, e):
             for dx in (0, 24):
                 p = [((x + dx) * e, y * e) for x, y in ((8, 14), (30, 32), (8, 50))]
@@ -247,7 +307,10 @@ class Painel:
             lado, k = 62, 4
             w = self.px(lado)
             img = Image.new("RGBA", (w * k, w * k), (0, 0, 0, 0))
-            arq = self.assets / PASTA_CAMPO.get(campo, "") / f"{valor}.png"
+            nome = f"{PASTA_CAMPO.get(campo, '')}/{valor}.png"
+            arq = REFERENCIAS / nome            # o mesmo escudo que o jogo mostra, quando o da base é outro
+            if not arq.exists():
+                arq = self.assets / nome
             logo = Image.open(arq).convert("RGBA") if campo in PASTA_CAMPO and arq.exists() else None
             disco = DISCO if campo else DISCO_VAZIO
             if logo:                                # logo escuro (ex.: Premier League) some no disco escuro
@@ -306,7 +369,7 @@ class Painel:
             elif campo == "posicao":
                 rotulo = txt("dica.posicao")
             else:
-                rotulo = txt("ou").join(aj.rotulo(campo, v) for v in [d.valor, *d.alternativas[:1]])
+                rotulo = nome_dica(aj, d)
             t.create_text(x, px(262), anchor="n", justify="center", tags="dica", font=self.f_dica,
                           fill=TINTA if conhecida and campo not in c.previsao.ignoradas else FRACO,
                           text=self._encurtar(rotulo, px(passo - 8)))
@@ -364,7 +427,12 @@ class Painel:
                 c = self.fila.get_nowait()
             except queue.Empty:
                 break
-            if c.recado:
+            if c.fim:
+                ultimo = None
+                self._fim(c.fim)
+                if self.estatisticas:
+                    self.estatisticas.mostrar()
+            elif c.recado:
                 self.recado(c.recado[0], **c.recado[1])
             else:
                 ultimo = c
@@ -393,13 +461,84 @@ class Painel:
 
     def _status(self, status: str):
         self.status = status
+        if self.resumo and status in SEGURA_RESUMO:
+            return
+        self._limpar_resumo()
         self._espera(txt(f"estado.{status}.titulo"), txt(f"estado.{status}.ajuda"))
 
     def recado(self, chave: str, **valores):
-        self._aviso(txt(chave, **valores), ("#e7e2f5", TINTA))
-        self.recado_ate = time.time() + 3.5
+        self._recado(txt(chave, **valores))
+
+    def _recado(self, texto: str, segundos: float = 3.5):
+        self._aviso(texto, ("#e7e2f5", TINTA))
+        self.recado_ate = time.time() + segundos
+
+    def _limpar_resumo(self):
+        self.resumo = None
+        self.tweens.pop("confete", None)
+        self.tela.delete("confete")
+
+    def _fim(self, f):
+        """Resumo da run. Fica até a primeira resposta da próxima, que nunca espera por ele."""
+        t, px = self.tela, self.px
+        self._limpar_resumo()
+        self.resumo, self.atual, self.esperando, self.marco = f, None, False, 0
+        bom = f.novo_recorde or f.sequencia >= MARCO
+        fundo, tinta = FIM_BOM if bom else FIM
+        self.tweens.clear()
+        self._mudar_cor(fundo)
+        for item in (*self.pontos, self.pct, self.barra):
+            t.itemconfig(item, state="hidden")
+        t.itemconfig(self.icone, image=self.imagens["estrela"], state="normal" if bom else "hidden")
+        self._alinhar(10)
+        x = 102 if bom else 24
+        titulo = titulo_fim(f)
+        cabe = self.f_grande.measure(titulo) <= px(LARG - x - 16)
+        t.coords(self.titulo, px(x), px(26 if cabe else 36))
+        t.coords(self.frase, px(x), px(78))
+        t.itemconfig(self.titulo, text=titulo, fill=tinta, font=self.f_grande if cabe else self.f_medio)
+        t.itemconfig(self.frase, fill=tinta, text=frase_fim(f))
+        t.itemconfig(self.carta, text="")
+        t.itemconfig(self.seq, text="")
+        t.delete("dica")
+        colunas = [("fim.sequencia", f.sequencia), ("fim.pontos", f.pontos), ("fim.recorde_atual", f.recorde)]
+        for i, (chave, n) in enumerate(colunas):
+            cx = px(16 + (LARG - 32) / 3 * (i + 0.5))
+            t.create_text(cx, px(170), text="-" if n is None else milhar(n), font=self.f_medio, fill=TINTA, tags="dica")
+            t.create_text(cx, px(192), text=txt(chave), font=self.f_dica, fill=FRACO, tags="dica")
+        if f.certezas or f.riscos or f.pulos:       # sem nenhuma resposta não há o que contar
+            t.create_line(px(24), px(210), px(LARG - 24), px(210), fill=DISCO_VAZIO, tags="dica")
+            numeros = [("fim.certezas", f.certezas), ("fim.riscos", f.riscos), ("fim.pulos", f.pulos), ("fim.tempo", duracao(f.segundos))]
+            for i, (chave, n) in enumerate(numeros):
+                cx = px(12 + (LARG - 24) / 4 * (i + 0.5))
+                t.create_text(cx, px(228), text=n, font=self.fonte(17, "Segoe UI Black"), fill=LINK, tags="dica")
+                t.create_text(cx, px(247), text=txt(chave), font=self.fonte(12), fill=FRACO, tags="dica")
+        t.create_text(px(LARG / 2), px(286), text=explicar_carta(f), font=self.fonte(14, "Segoe UI Semibold"), fill=TINTA,
+                      width=px(LARG - 48), justify="center", tags="dica")
+        if not self.recado_ate:
+            self._aviso("")
+        if bom:
+            self._tween("seta", 0.5, lambda p: t.coords(self.icone, px(56), px(70 - 50 * (1 - mola(p)))))
+            if self.animar:
+                self._confete()
+
+    def _confete(self):
+        t, px, pecas = self.tela, self.px, []
+        for _ in range(70):
+            w = random.uniform(4, 8)
+            item = t.create_rectangle(0, 0, px(w), px(w * 0.6), width=0, fill=random.choice(CONFETE), tags="confete")
+            pecas.append((item, random.uniform(0, LARG), random.uniform(-160, -10), random.uniform(0.7, 1.3), random.uniform(0, 6)))
+        def passo(p):
+            if p >= 1.0:
+                t.delete("confete")
+                return
+            for item, x, y, v, fase in pecas:
+                t.moveto(item, px(x + 14 * math.sin(p * 9 + fase)), px(y + 620 * p * v))
+        self._tween("confete", 3.0, passo)
 
     def _conselho(self, c):
+        fim = self.resumo
+        self._limpar_resumo()
         antes, self.atual = self.atual, c
         if antes is not None and (antes.assinatura, antes.veredito, antes.avisos) == (c.assinatura, c.veredito, c.avisos):
             return                                  # mesma rodada relida: não pisca
@@ -411,9 +550,11 @@ class Painel:
 
         # 1) a resposta, já inteira (cor sem transição: é ela que se lê de canto de olho)
         self._mudar_cor(fundo)
-        t.itemconfig(self.titulo, text=txt(f"palavra.{c.veredito}"), fill=tinta, font=self.f_grande)
+        arriscar = c.veredito == "PULAR" and L.pulos == 0         # sem pulo, "Pular" não ajuda: mostra o palpite, em dúvida
+        titulo = txt("palavra.duvida", lado=txt(f"palavra.{c.lado}")) if arriscar else txt(f"palavra.{c.veredito}")
+        t.itemconfig(self.titulo, text=titulo, fill=tinta, font=self.f_grande)
         t.itemconfig(self.frase, text=explicar(c), fill=tinta)
-        t.itemconfig(self.icone, image=self.imagens[c.veredito], state="normal")
+        t.itemconfig(self.icone, image=self.imagens[f"arriscar.{c.lado}" if arriscar else c.veredito], state="normal")
         com_pct = c.veredito == "PULAR"             # só o palpite tem chance; os outros dois são unânimes
         for item in (self.pct, self.barra):
             t.itemconfig(item, state="normal" if com_pct else "hidden")
@@ -425,9 +566,15 @@ class Painel:
         self._dicas(c)
         if not self.recado_ate:
             self._aviso(frase_avisos(c.avisos))
+        if not c.avisos:                            # aviso de leitura vale mais que festa
+            if fim:
+                self._recado(txt("fim.linha", n=fim.sequencia, pontos=milhar(fim.pontos)), 8)
+            elif L.sequencia and L.sequencia % MARCO == 0 and L.sequencia != self.marco:
+                self.marco = L.sequencia
+                self._recado(txt("fim.marco", n=L.sequencia))
 
         # 2) o movimento: a seta vem do lado oposto e a barra enche
-        dx, dy = {"ACIMA": (0, 26), "ABAIXO": (0, -26), "PULAR": (-22, 0)}[c.veredito]
+        dx, dy = {"ACIMA": (0, 26), "ABAIXO": (0, -26), "PULAR": (-22, 0)}[c.lado if arriscar else c.veredito]
         self._tween("seta", 0.34, lambda p: t.coords(self.icone, px(56 + dx * (1 - mola(p))), px(self.y_icone + dy * (1 - mola(p)))))
         self.tweens.pop("barra", None)
         if com_pct:
@@ -463,6 +610,7 @@ class Painel:
         if PROJETO["BUG_FORM_URL"]:
             m.add_command(label=txt("menu.formulario"), command=lambda: webbrowser.open(rede.url_formulario()))
         m.add_separator()
+        m.add_command(label=txt("menu.estatisticas"), command=self.abrir_estatisticas)
         m.add_command(label=txt("menu.tutorial"), command=self.abrir_tutorial)
         m.add_command(label=txt("menu.demo"), command=self.abrir_demo)
         m.add_cascade(label=txt("menu.idioma"), menu=idiomas)
@@ -477,8 +625,11 @@ class Painel:
         gravar_preferencias(idioma=codigo)
         self._textos_fixos()
         atual, self.atual = self.atual, None
-        self._conselho(atual) if atual else self._status(self.status)
-        for janela in (self.tutorial, self.demo):
+        if self.resumo:
+            self._fim(self.resumo)
+        else:
+            self._conselho(atual) if atual else self._status(self.status)
+        for janela in (self.tutorial, self.demo, self.estatisticas):
             if janela:
                 janela.mostrar()
 
@@ -521,6 +672,13 @@ class Painel:
             self.tutorial.janela.lift()
         else:
             self.tutorial = Tutorial(self)
+
+    def abrir_estatisticas(self):
+        from .estatisticas import Estatisticas
+        if self.estatisticas:
+            self.estatisticas.janela.lift()
+        else:
+            self.estatisticas = Estatisticas(self)
 
     def abrir_demo(self):
         from .demo import Demo

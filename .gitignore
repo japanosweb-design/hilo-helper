@@ -3,6 +3,7 @@ __pycache__/
 dados/
 dados.novo/
 dados.velho/
+debug/
 registros/
 preferencias.json
 cartas/
