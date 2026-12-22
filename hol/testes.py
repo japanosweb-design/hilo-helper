@@ -21,7 +21,7 @@ import numpy as np
 from . import VERSAO, rede, textos
 from .app import Ajudante, Conselho, Firme, carregar_config
 from .pastas import DADOS, PROJETO, RECURSOS
-from .visao import LADO_MINI, Dica, Leitura
+from .visao import LADO_MINI, Dica, Leitor, Leitura
 
 
 def testar_textos():
@@ -158,6 +158,40 @@ def testar_firme():
     assert r is c
 
 
+def testar_circulos():
+    """Aba NEXT CARD desenhada com o painel SKIPS dois passos acima, como no iPhone 13 Pro Max."""
+    def tela(n):
+        img = np.full((1000, 480, 3), (60, 20, 40), np.uint8)
+        roxo = (255, 60, 150)
+        cv2.rectangle(img, (404, 176), (520, 262), (15, 5, 10), -1)            # painel de canto redondo
+        cv2.line(img, (430, 176), (480, 176), roxo, 3)
+        cv2.line(img, (400, 206), (400, 226), roxo, 3)
+        cv2.line(img, (430, 256), (480, 256), roxo, 3)
+        cv2.ellipse(img, (430, 206), (30, 30), 0, 180, 270, roxo, 3, cv2.LINE_AA)
+        cv2.ellipse(img, (430, 226), (30, 30), 0, 90, 180, roxo, 3, cv2.LINE_AA)
+        for k in range(n):
+            cv2.circle(img, (430, 360 + 68 * k), 28, (0, 0, 0), -1)
+            cv2.circle(img, (430, 360 + 68 * k), 28, roxo, 3, cv2.LINE_AA)
+        return img
+
+    hough = cv2.HoughCircles
+
+    def com(mudar):                                      # candidatos do Hough: [(x, y, r)], x a partir de 68% da largura
+        def falso(*a, **k):
+            return np.float32([mudar([c for c in hough(*a, **k)[0] if abs(c[0] + 326 - 430) < 6 and c[1] > 320])])
+        return falso
+
+    painel = lambda cs: [*cs, (104, 226, 29)]            # o canto do painel, que o Hough às vezes toma por círculo
+    destoa = lambda cs: [*cs, (104, 292, 12)]            # raio pequeno demais para o par: já derrubou a leitura
+    try:
+        for n, mudar in ((3, list), (2, list), (3, painel), (2, painel), (3, destoa)):
+            cv2.HoughCircles = com(mudar)
+            ys = [round(y) for _, y, _ in Leitor._circulos(tela(n))]
+            assert len(ys) == n and all(abs(y - 360 - 68 * k) <= 4 for k, y in enumerate(ys)), (n, mudar, ys)
+    finally:
+        cv2.HoughCircles = hough
+
+
 def testar_dicas(leitor):
     """Círculos recortados de prints do jogo (testes/dicas/<campo>-<valor>-<n>.png), lidos como no uso real."""
     banco, falhas = leitor.banco, []
@@ -263,6 +297,7 @@ def main() -> int:
     testar_novidades()
     testar_rede()
     testar_firme()
+    testar_circulos()
     if (DADOS / "cartas.json").exists() or "--completo" in sys.argv:
         testar_leitura()
         print("tudo certo")

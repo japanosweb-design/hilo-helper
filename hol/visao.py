@@ -465,30 +465,29 @@ class Leitor:
                         k = (o[1] - a[1]) / passo
                         if abs(k - round(k)) <= 0.13 and -3 <= round(k) <= 4 and 0.55 * r_par <= o[2] <= 1.3 * r_par:
                             membros[int(round(k))] = o
+                    if 0 not in membros:                # o raio do próprio `a` destoa do par
+                        continue
                     ks = sorted(membros)
-                    # mantém só o trecho contíguo (tolerando 1 falha) que contém k=0
+                    # só o trecho sem falhas que contém k=0. São no máximo 3 dicas: um par vizinho e mais um depois
+                    # de uma falha já seriam 4 lugares, e o que sobra é outra coisa (o canto do painel SKIPS)
                     trecho = [0]
                     for k in [k for k in ks if k > 0]:
-                        if k - trecho[-1] <= 2:
+                        if k - trecho[-1] == 1:
                             trecho.append(k)
                     for k in reversed([k for k in ks if k < 0]):
-                        if trecho[0] - k <= 2:
+                        if trecho[0] - k == 1:
                             trecho.insert(0, k)
                     pts = sum(membros[k][3] for k in trecho)
                     if len(trecho) >= 2 and pts > melhor_pts:
                         melhor_pts = pts
-                        melhor = (a, passo, trecho, [membros[k] for k in trecho])
-        if melhor is None or melhor_pts / len(melhor[3]) < 0.55:
+                        melhor = [membros[k] for k in trecho]
+        if melhor is None or melhor_pts / len(melhor) < 0.55:
             return []
-        a, passo, trecho, pontos = melhor
+        pontos = melhor
         raios = sorted(o[2] for o in pontos)
         r_ref = raios[len(raios) // 2]
         xm = float(np.median([o[0] for o in pontos]))
-        ys = []
-        for k in range(trecho[0], trecho[-1] + 1):          # preenche o círculo que tiver falhado no meio
-            achado = next((o for o, kk in zip(pontos, trecho) if kk == k), None)
-            ys.append(achado[1] if achado else a[1] + k * passo)
-        return [((xm + x0) / f, y / f, r_ref / f) for y in ys]
+        return [((xm + x0) / f, o[1] / f, r_ref / f) for o in pontos]
 
     @staticmethod
     def _recorte_dica(img: np.ndarray, circ: tuple) -> np.ndarray:
